@@ -23,6 +23,9 @@ import { QuizReview, QuizReviewData } from '@/components/Roadmap/QuizReview';
 import { ModuleCompletionBanner } from '@/components/Roadmap/ModuleCompletionBanner';
 import { QuizSubmitModal } from '@/components/Roadmap/QuizSubmitModal';
 import { SkyBackground } from '@/components/Roadmap/SkyBackground';
+import { LearningPageError, categorizeError } from '../../error-types';
+import { logError } from '../../error-logger';
+import LearningErrorView from '@/components/Learn/LearningErrorView';
 
 interface Confetti {
   x: number;
@@ -88,6 +91,8 @@ export default function ModuleLearningPage() {
     iconName: string;
     topicSlug: string;
     topicName: string;
+    topicId?: string;
+    prevPercent?: number;
   } | null>(null);
   const [slides, setSlides] = useState<any[]>([]);
   const [quizQuestions, setQuizQuestions] = useState<any[]>([]);
@@ -95,7 +100,8 @@ export default function ModuleLearningPage() {
   const [step, setStep] = useState<'reading' | 'quiz-unlock' | 'quiz' | 'review'>('reading');
   const [slideIndex, setSlideIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LearningPageError | null>(null);
+  const [retryTrigger, setRetryTrigger] = useState(0);
   const [securityError, setSecurityError] = useState(false);
   const [isCompletedModule, setIsCompletedModule] = useState(false);
 
@@ -108,20 +114,15 @@ export default function ModuleLearningPage() {
   const [quizReview, setQuizReview] = useState<QuizReviewData | undefined>(undefined);
   const [quizResult, setQuizResult] = useState<{ topicCompleted: boolean; nextTopicUnlocked: boolean } | null>(null);
 
+
   // Confetti overlay state
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const confettiParticles = useRef<Confetti[]>([]);
 
   const handleApiError = (err: any) => {
-    if (err?.status === 401) {
-      authService.logout();
-      router.push('/login');
-    } else if (err?.status === 403) {
-      alert('Permission Denied: You do not have permission to access these roadmap services.');
-    } else {
-      alert(err?.message || 'An unexpected error occurred.');
-    }
+    logError(err, 'module-player-api-error');
+    setError(categorizeError(err));
   };
 
   useEffect(() => {
@@ -145,12 +146,16 @@ export default function ModuleLearningPage() {
         // Resolve topicSlug and topicName for navigation & header info
         let resolvedTopicSlug = topicSlug;
         let topicName = '';
+        let prevPercent = 0;
         if (activeModule.topicId) {
           const topics = await learningService.getTopicList();
           const matchedTopic = topics.find((t) => t.id === activeModule.topicId);
           if (matchedTopic) {
             resolvedTopicSlug = matchedTopic.slug;
             topicName = matchedTopic.name;
+            prevPercent = matchedTopic.totalModules > 0
+              ? Math.round((matchedTopic.completedModules / matchedTopic.totalModules) * 100)
+              : 0;
           }
         }
 
@@ -200,6 +205,8 @@ export default function ModuleLearningPage() {
           iconName: getIconForSlug(activeModule.slug),
           topicSlug: resolvedTopicSlug,
           topicName,
+          topicId: activeModule.topicId || undefined,
+          prevPercent,
         });
 
         // Map backend slides content
@@ -222,8 +229,8 @@ export default function ModuleLearningPage() {
           setStep('reading');
         }
       } catch (err: any) {
-        console.error('Failed to load module player data:', err);
-        setError(err.message || 'An error occurred loading the learning module.');
+        logError(err, 'module-player-load-data');
+        setError(categorizeError(err));
       } finally {
         setLoading(false);
       }
@@ -231,7 +238,7 @@ export default function ModuleLearningPage() {
 
     loadModuleData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moduleSlug, initialMode, router]);
+  }, [moduleSlug, initialMode, router, retryTrigger]);
 
   // Confetti animation loop
   useEffect(() => {
@@ -306,7 +313,7 @@ export default function ModuleLearningPage() {
             <div className="absolute w-12 h-12 rounded-full bg-sky-500/10 animate-ping" />
             <Icons.Loader2 className="w-10 h-10 text-sky-500 animate-spin stroke-[2.5]" />
           </div>
-          <span className="text-[10px] text-slate-500 font-bold tracking-widest uppercase animate-pulse font-heading">
+          <span className="text-[10px] text-slate-500 font-bold tracking-normal uppercase animate-pulse font-heading">
             Loading learning path...
           </span>
         </div>
@@ -342,30 +349,14 @@ export default function ModuleLearningPage() {
   }
 
   // ─── Error State ──────────────────────────────────────────────────────────
+  const handleRetry = () => {
+    setError(null);
+    setLoading(true);
+    setRetryTrigger((prev) => prev + 1);
+  };
+
   if (error) {
-    return (
-      <div className="min-h-screen w-full bg-slate-900 flex items-center justify-center p-6 text-slate-100">
-        <div className="max-w-xl w-full bg-rose-500/10 border-2 border-rose-500/20 rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center gap-6">
-          <div className="w-16 h-16 rounded-2xl bg-rose-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/20">
-            <Icons.AlertTriangle className="w-9 h-9" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-extrabold tracking-tight text-white font-heading">
-              Failed to load module
-            </h2>
-            <p className="text-xs text-rose-400 leading-relaxed max-w-md mx-auto">
-              {error}
-            </p>
-          </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs px-6 py-3 rounded-xl shadow-md transition-all font-heading"
-          >
-            Retry Connection
-          </button>
-        </div>
-      </div>
-    );
+    return <LearningErrorView error={error} reset={handleRetry} />;
   }
 
   if (!module || slides.length === 0) return null;
@@ -424,11 +415,23 @@ export default function ModuleLearningPage() {
 
       const result = await progressService.submitQuizAttempt(module.dbId, { answers: answersPayload });
 
-      setShowConfetti(true);
+      if (result.percentage > 60) {
+        setShowConfetti(true);
+      }
 
       const reviewData = await progressService.getQuizReview(module.dbId);
       setQuizReview(reviewData);
       setQuizResult({ topicCompleted: result.topicCompleted, nextTopicUnlocked: result.nextTopicUnlocked });
+
+      if (result.topicCompleted && module && typeof window !== 'undefined') {
+        if (module.topicId) {
+          sessionStorage.setItem("recentTopicCompletion", module.topicId);
+        }
+        if (module.prevPercent !== undefined) {
+          sessionStorage.setItem("recentTopicPrevPercent", String(module.prevPercent));
+        }
+      }
+
       setStep('review');
       setShowSubmitConfirm(false);
     } catch (err: any) {
@@ -441,18 +444,18 @@ export default function ModuleLearningPage() {
 
   // ─── Main Render ──────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#E0F2FE] via-[#F0F9FF] to-[#FFFFFF] flex items-center justify-center p-4 font-sans select-none relative overflow-hidden text-slate-800">
+    <div className="min-h-screen w-full bg-white md:bg-gradient-to-br md:from-[#E0F2FE] md:via-[#F0F9FF] md:to-[#FFFFFF] flex items-start md:items-center justify-center p-0 md:p-4 font-sans select-none relative overflow-x-hidden text-slate-800">
 
       {/* Background Ambience */}
-      <div className="absolute top-[10%] left-[5%] w-64 h-64 bg-cyan-300/10 rounded-full blur-[100px] pointer-events-none animate-pulse" />
-      <div className="absolute bottom-[10%] right-[5%] w-96 h-96 bg-emerald-300/10 rounded-full blur-[120px] pointer-events-none animate-pulse" />
+      <div className="hidden md:block absolute top-[10%] left-[5%] w-64 h-64 bg-cyan-300/10 rounded-full blur-[100px] pointer-events-none animate-pulse" />
+      <div className="hidden md:block absolute bottom-[10%] right-[5%] w-96 h-96 bg-emerald-300/10 rounded-full blur-[120px] pointer-events-none animate-pulse" />
 
       {/* Confetti canvas overlay */}
       {showConfetti && (
         <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-[100]" />
       )}
 
-      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-[32px] shadow-2xl p-6 md:p-8 flex flex-col min-h-[520px] relative z-10">
+      <div className="w-full max-w-2xl bg-white border-0 md:border md:border-slate-200 rounded-none md:rounded-[32px] shadow-none md:shadow-2xl px-4 pt-4 pb-12 sm:px-6 sm:pt-6 sm:pb-8 md:p-8 flex flex-col min-h-screen md:min-h-[520px] relative z-10 justify-between">
 
         {/* TOP STATUS BAR */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
@@ -689,7 +692,7 @@ export default function ModuleLearningPage() {
                   if (quizResult?.topicCompleted || !module.topicSlug) {
                     router.push('/learn');
                   } else {
-                    router.push(`/learn/${module.topicSlug}`);
+                    router.push(`/learn/${module.topicSlug}?from=${moduleSlug}`);
                   }
                 }}
                 returnLabel={quizResult?.topicCompleted ? 'Choose Next Topic' : 'Continue Learning'}

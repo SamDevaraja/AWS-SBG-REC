@@ -4,7 +4,8 @@ import React, { useState, useEffect } from "react";
 import {
   Mail,
   Lock,
-  LogIn
+  LogIn,
+  ArrowLeft,
 } from "lucide-react";
 import { InputField } from "./InputField";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ export const LoginCard = () => {
         } else if (role === 'crew') {
           router.replace('/crew/dashboard');
         } else if (role) {
-          router.replace('/events/dashboard');
+          router.replace('/enthusiasts/dashboard');
         }
       }
     } catch {
@@ -76,7 +77,7 @@ export const LoginCard = () => {
         setStatus({ type: "success", message: "Successfully logged in! Redirecting..." });
 
         // Role-based redirect — short delay so success message is visible
-        let redirectPath = '/events/dashboard';
+        let redirectPath = '/enthusiasts/dashboard';
         if (role === 'core') redirectPath = '/core/dashboard';
         else if (role === 'crew') redirectPath = '/crew/dashboard';
 
@@ -95,19 +96,32 @@ export const LoginCard = () => {
 
 
   return (
-    <div className="relative z-10 w-full max-w-[460px] bg-white/85 backdrop-blur-md border border-slate-300 rounded-2xl p-8 sm:p-10">
+    <div className="relative z-10 w-full max-w-[440px] lg:max-w-[460px] bg-white/90 backdrop-blur-md border border-slate-300/80 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xl shadow-black/25">
+      {/* Top Back Navigation */}
+      <div className="mb-5">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-900 transition-colors group"
+        >
+          <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-500 group-hover:bg-[#FF9900] group-hover:border-[#FF9900] group-hover:text-white transition-all duration-200 shadow-2xs">
+            <ArrowLeft size={13} className="transition-transform group-hover:-translate-x-0.5" />
+          </div>
+          <span>Back to Home</span>
+        </Link>
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col items-start text-left mb-5 w-full">
-        <h1 className="text-slate-900 text-3xl font-bold tracking-tight mb-1.5 font-display auth-card-heading">
+      <div className="flex flex-col text-left mb-6 w-full">
+        <h1 className="text-slate-900 text-2xl sm:text-3xl font-bold tracking-tight mb-1.5 font-display auth-card-heading">
           Welcome Back
         </h1>
-        <p className="text-slate-500 text-sm font-normal leading-relaxed">
+        <p className="text-slate-500 text-xs sm:text-sm font-normal leading-relaxed">
           Log in to your cloud dashboard.
         </p>
       </div>
 
       {/* Form */}
-      <form className="w-full space-y-4" onSubmit={handleSubmit}>
+      <form className="w-full space-y-3.5 sm:space-y-4" onSubmit={handleSubmit}>
         <InputField
           label="Email Address"
           type="email"
@@ -153,7 +167,7 @@ export const LoginCard = () => {
           type="submit"
           className={cn(
             "relative w-full h-11 mt-4 overflow-hidden rounded-lg",
-            "bg-[#232F3E] hover:bg-slate-800 transition-colors duration-300",
+            "bg-[#131A22] hover:bg-slate-900 transition-colors duration-300",
             "text-white font-medium text-[15px] font-display tracking-wide capitalize",
             "shadow-sm",
             "disabled:opacity-50 disabled:cursor-not-allowed group"

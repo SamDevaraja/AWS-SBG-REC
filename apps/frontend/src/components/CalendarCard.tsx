@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, X, Clock, MapPin, ArrowRight, CalendarDays } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEvents } from "@/modules/cloud-enthusiasts/shared/hooks/useCloudEnthusiasts";
 import { Event } from "@/modules/cloud-enthusiasts/shared/types";
+import AWSSidebarIcon from "@/components/AWSSidebarIcon";
 
 function AwsCloudWatchIcon({ className }: { className?: string }) {
   return (
@@ -17,16 +19,28 @@ function AwsCloudWatchIcon({ className }: { className?: string }) {
   );
 }
 
-// Parse "Jun 20, 2026" → Date object
-function parseEventDate(dateStr: string): Date {
-  return new Date(dateStr);
+// Parse event date safely without timezone shift
+function parseEventDate(dateStr: string | Date | undefined): Date {
+  if (!dateStr) return new Date();
+  if (dateStr instanceof Date) return dateStr;
+  const datePart = String(dateStr).split('T')[0];
+  if (datePart && datePart.includes('-')) {
+    const parts = datePart.split('-').map(Number);
+    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? new Date() : d;
 }
 
 // Build lookup: "YYYY-M-D" → Event[]
 function buildEventMap(evts: Event[]): Record<string, Event[]> {
   const map: Record<string, Event[]> = {};
   for (const evt of evts) {
-    const d = parseEventDate(evt.start_datetime);
+    const rawDate = evt.start_datetime || (evt as any).date;
+    if (!rawDate) continue;
+    const d = parseEventDate(rawDate);
     const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
     if (!map[key]) map[key] = [];
     map[key].push(evt);
@@ -52,11 +66,18 @@ export default function CalendarCard() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [iconHovered, setIconHovered] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   const { data: realEvents = [], isLoading } = useEvents();
 
   const eventMap = buildEventMap(realEvents);
-  const upcomingCount = realEvents.filter(e => parseEventDate(e.start_datetime) >= today).length;
+  const upcomingCount = realEvents.filter(e => {
+    if (e.event_status === 'Ended' || (e as any).status === 'COMPLETED' || (e as any).status === 'ARCHIVED') return false;
+    if ((e as any).status === 'REGISTRATION_OPEN' || (e as any).status === 'PUBLISHED' || (e as any).status === 'ONGOING' || e.event_status === 'Ongoing' || e.event_status === 'Upcoming') return true;
+    return parseEventDate(e.start_datetime) >= today;
+  }).length;
 
   /* ── month navigation ── */
   const prevMonth = useCallback(() => {
@@ -154,23 +175,16 @@ export default function CalendarCard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.3 }}
         onClick={openModal}
-        className="glass-panel rounded-[22px] overflow-hidden p-4 border border-white/25 cursor-pointer select-none transition-all duration-[250ms] ease-out"
-        style={{ background: "rgba(255, 255, 255, 0.92)" }}
-        whileHover={{
-          y: -3,
-          boxShadow: "-12px 0 28px rgba(105, 145, 255, 0), 12px 0 28px rgba(0, 0, 0, 0.4), 0 10px 20px rgba(15, 23, 42, 0.10)",
-          borderColor: "rgba(255, 255, 255, 0.4)",
-          transition: { duration: 0.25, ease: "easeOut" },
-        }}
         whileTap={{ scale: 0.98 }}
+        className="rounded-xl border border-slate-200 bg-white !p-3.5 cursor-pointer select-none transition-all duration-200 ease-out shadow-xs hover:border-[#E68000]/50 hover:shadow-[0_4px_14px_-2px_rgba(230,128,0,0.24),0_2px_6px_-1px_rgba(230,128,0,0.14)] hover:-translate-y-0.5"
       >
         <div className="flex items-center justify-between">
-          <div className="flex flex-col gap-1 min-w-0">
-            <span className="text-xs font-bold text-foreground/50 tracking-wider uppercase">Calendar</span>
-            <span className="text-xl font-bold text-foreground font-display tracking-tight mt-1">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold text-foreground/60 tracking-wider uppercase">Calendar</span>
+            <span className="text-lg sm:text-xl font-medium text-slate-800 font-display tracking-tight leading-tight">
               {MONTHS[today.getMonth()].slice(0, 3)} {today.getFullYear()}
             </span>
-            <span className="text-xs font-semibold text-brand-orange mt-1">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-brand-orange flex items-center gap-1.5 truncate mt-0.5">
               {upcomingCount} upcoming event{upcomingCount !== 1 ? "s" : ""}
             </span>
           </div>
@@ -178,13 +192,14 @@ export default function CalendarCard() {
             onMouseEnter={() => setIconHovered(true)}
             onMouseLeave={() => setIconHovered(false)}
           >
-            <AwsCloudWatchIcon className={`w-18 h-18 transition-transform duration-200 ${iconHovered ? "scale-110" : ""}`} />
+            <AwsCloudWatchIcon className={`w-12 h-12 sm:w-14 sm:h-14 transition-transform duration-200 ${iconHovered ? "scale-105" : ""}`} />
           </div>
         </div>
       </motion.div>
 
       {/* ── Modal ── */}
-      <AnimatePresence>
+      {mounted && createPortal(
+        <AnimatePresence>
         {isOpen && (
           <motion.div
             key="calendar-overlay"
@@ -351,7 +366,7 @@ export default function CalendarCard() {
                               </span>
                               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                 <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1">
-                                  <Clock className="w-3.5 h-3.5 text-slate-300" />
+                                  <AWSSidebarIcon name="announcements" className="w-3.5 h-3.5 text-slate-300" />
                                   {timeStr}
                                 </span>
                                 <span className="text-slate-200 text-[10px]">•</span>
@@ -362,14 +377,14 @@ export default function CalendarCard() {
                             </div>
                           </div>
                           <div className="w-7 h-7 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-brand-orange/10 group-hover:border-brand-orange/20 group-hover:text-brand-orange transition-all flex-shrink-0">
-                            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                            <AWSSidebarIcon name="services" className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                           </div>
                         </button>
                       );
                     })
                   ) : (
                     <div className="flex flex-col items-center justify-center py-8 text-center bg-white border border-dashed border-slate-200 rounded-[12px]">
-                      <CalendarDays className="w-7 h-7 text-slate-300 mb-2 stroke-[1.5]" />
+                      <AWSSidebarIcon name="events" className="w-7 h-7 text-slate-300 mb-2" />
                       <p className="text-xs text-slate-400 italic font-medium">
                         No events scheduled for this period.
                       </p>
@@ -380,7 +395,9 @@ export default function CalendarCard() {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+        </AnimatePresence>,
+        document.body
+      )}
     </>
   );
 }

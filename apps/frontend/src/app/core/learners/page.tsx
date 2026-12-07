@@ -6,6 +6,7 @@ import * as Icons from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { learnersService, type LearnerSummary } from '@/services/roadmap.api';
 import { getAuthSession } from '@/lib/authHelper';
+import RoadmapNavHeader from '@/components/Core/RoadmapNavHeader';
 
 function getInitials(name: string): string {
   return name
@@ -27,6 +28,11 @@ export default function CoreLearnersDirectoryPage() {
   const [roleFilter, setRoleFilter] = useState<'all' | 'CREW' | 'ENTHUSIAST'>('all');
   const [moduleFilterType, setModuleFilterType] = useState<'all' | 'above' | 'below'>('all');
   const [moduleFilterValue, setModuleFilterValue] = useState<number>(3);
+  const [expandedLearnerId, setExpandedLearnerId] = useState<string | null>(null);
+
+  const handleToggleExpand = (learnerId: string) => {
+    setExpandedLearnerId((prev) => (prev === learnerId ? null : learnerId));
+  };
 
   useEffect(() => {
     const fetchLearners = async () => {
@@ -70,169 +76,182 @@ export default function CoreLearnersDirectoryPage() {
   return (
     <div className="h-full flex flex-col bg-slate-50 text-slate-800 overflow-hidden font-sans">
 
-      {/* HEADER */}
-      <header className="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-8 flex-shrink-0 select-none">
-        <div className="flex items-center gap-6 h-full text-xs font-bold">
-          <Link
-            href="/core/topics"
-            className="transition-all duration-150 h-full flex items-center px-1 text-slate-500 hover:text-indigo-600 hover:border-b-2 hover:border-indigo-300 border-b-2 border-transparent"
-          >
-            Roadmap Builder
-          </Link>
-          <Link
-            href="/core/learners"
-            className="transition-all duration-150 h-full flex items-center px-1 border-b-2 text-indigo-650 font-extrabold border-indigo-600"
-          >
-            Learners Directory
-          </Link>
-        </div>
-
-        <div className="relative w-72 flex-shrink-0">
-          <input
-            type="text"
-            placeholder="Search learner name or email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-850 placeholder-slate-450 focus:bg-white focus:outline-none focus:border-indigo-500 transition-colors shadow-inner"
-          />
-          <Icons.Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-450" />
-        </div>
-      </header>
+      <RoadmapNavHeader
+        activeTab="learners"
+        desktopRightAction={
+          <div className="relative w-72 flex-shrink-0">
+            <input
+              type="text"
+              placeholder="Search learner name or email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-850 placeholder-slate-450 focus:bg-white focus:outline-none focus:border-indigo-500 transition-colors shadow-inner"
+            />
+            <Icons.Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-450" />
+          </div>
+        }
+        mobileRightAction={null}
+      />
 
       {/* CONTENT */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-6 w-full max-w-full">
 
-        {/* FILTERS */}
-        <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* FILTERS & SEARCH ROW */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          
+          {/* Left: Role Filter Segmented Control */}
+          <div className="w-full lg:w-auto bg-slate-100/90 p-1 rounded-xl flex items-center border border-slate-200/80 shadow-2xs gap-1 select-none">
+            {[
+              { id: 'all', label: 'All', fullLabel: 'All Learners' },
+              { id: 'CREW', label: 'Crew', fullLabel: 'Crew Members' },
+              { id: 'ENTHUSIAST', label: 'Learners', fullLabel: 'Learners' },
+            ].map((tab) => {
+              const active = roleFilter === tab.id;
+              const count =
+                tab.id === 'all'
+                  ? learners.length
+                  : learners.filter((l) => l.role === tab.id).length;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRoleFilter(tab.id as any)}
+                  className={cn(
+                    "flex-1 lg:flex-none px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                    active
+                      ? "bg-white text-slate-900 font-bold shadow-2xs border border-slate-200/90"
+                      : "text-slate-600 font-semibold hover:text-slate-900 hover:bg-slate-200/60"
+                  )}
+                >
+                  <span className="hidden lg:inline">{tab.fullLabel}</span>
+                  <span className="lg:hidden">{tab.label}</span>
+                  <span className={cn(
+                    "px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold tabular-nums border",
+                    active
+                      ? "bg-amber-50 text-amber-700 border-amber-200/80"
+                      : "bg-slate-200/60 text-slate-500 border-transparent"
+                  )}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block font-heading mr-1">
-                Role Filter:
+          {/* Right: Search & Module Completion Filters */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+            {/* Search Input */}
+            <div className="relative w-full sm:w-64">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Icons.Search className="h-4 w-4 text-slate-400" />
               </span>
-              {[
-                { id: 'all', label: 'All Learners', color: 'border-slate-200 text-slate-600 bg-slate-50 hover:bg-slate-100 hover:text-slate-800' },
-                { id: 'CREW', label: 'Crew Members', color: 'border-slate-200 text-slate-600 bg-slate-50 hover:bg-slate-100 hover:text-slate-800' },
-                { id: 'ENTHUSIAST', label: 'Learners', color: 'border-slate-200 text-slate-600 bg-slate-50 hover:bg-slate-100 hover:text-slate-800' },
-              ].map((tab) => {
-                const active = roleFilter === tab.id;
-                const count =
-                  tab.id === 'all'
-                    ? learners.length
-                    : learners.filter((l) => l.role === tab.id).length;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setRoleFilter(tab.id as any)}
-                    className={cn(
-                      "px-3.5 py-1.5 border rounded-[8px] text-xs font-bold transition-all flex items-center gap-2 font-heading shadow-xs",
-                      active
-                        ? tab.id === 'all'
-                          ? "bg-[#232F3E] border-[#232F3E] text-white"
-                          : tab.id === 'CREW'
-                            ? "bg-amber-600 border-amber-600 text-white"
-                            : "bg-indigo-600 border-indigo-600 text-white"
-                        : tab.color
-                    )}
-                  >
-                    <span>{tab.label}</span>
-                    <span className={cn(
-                      "px-1.5 py-0.5 rounded-md text-[9px] font-bold border",
-                      active
-                        ? "bg-white/20 border-white/10 text-white"
-                        : "bg-white border-slate-250 text-slate-500"
-                    )}>
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
+              <input
+                type="text"
+                placeholder="Search learner..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="block w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF9900]/15 focus:border-[#FF9900] font-medium transition-all shadow-2xs"
+              />
             </div>
 
-            <div className="flex items-center gap-3 text-xs font-semibold">
-              <span className="text-slate-455 font-extrabold text-[10px] uppercase tracking-wider block font-heading">
-                Module Completion:
-              </span>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <select
-                    value={moduleFilterType}
-                    onChange={(e) => setModuleFilterType(e.target.value as 'all' | 'above' | 'below')}
-                    className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-2 text-xs text-slate-800 font-extrabold focus:bg-white focus:outline-none cursor-pointer appearance-none"
-                  >
-                    <option value="all">Any count completed</option>
-                    <option value="above">Completed modules &gt;=</option>
-                    <option value="below">Completed modules &lt;=</option>
-                  </select>
-                  <Icons.ChevronDown className="absolute right-2.5 top-2.5 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
-                </div>
-
-                {moduleFilterType !== 'all' && (
-                  <input
-                    type="number"
-                    min={0}
-                    max={20}
-                    value={moduleFilterValue}
-                    onChange={(e) => setModuleFilterValue(Number(e.target.value))}
-                    className="w-14 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-800 text-center font-extrabold focus:bg-white focus:outline-none"
-                  />
-                )}
+            {/* Module Completion Filter */}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto">
+                <select
+                  value={moduleFilterType}
+                  onChange={(e) => setModuleFilterType(e.target.value as 'all' | 'above' | 'below')}
+                  className="block w-full text-xs py-1.5 pl-3 pr-8 border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF9900]/15 focus:border-[#FF9900] font-semibold transition-all shadow-2xs cursor-pointer appearance-none"
+                >
+                  <option value="all">Any completion</option>
+                  <option value="above">Completed modules &gt;=</option>
+                  <option value="below">Completed modules &lt;=</option>
+                </select>
+                <Icons.ChevronDown className="absolute right-2.5 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               </div>
+
+              {moduleFilterType !== 'all' && (
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={moduleFilterValue}
+                  onChange={(e) => setModuleFilterValue(Number(e.target.value))}
+                  className="w-14 border border-slate-200 hover:border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 text-center font-bold focus:outline-none focus:ring-2 focus:ring-[#FF9900]/15 focus:border-[#FF9900] bg-white transition-all shadow-2xs"
+                />
+              )}
             </div>
           </div>
+
         </div>
 
-        {/* STATS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* STAT CARDS */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           {[
-            { label: 'Total Learners', value: learners.length, icon: Icons.Users, color: 'text-indigo-650 bg-white border-slate-200 shadow-sm' },
-            { label: 'Total Modules', value: totalModulesCount, icon: Icons.Layers, color: 'text-emerald-600 bg-white border-slate-200 shadow-sm' },
-            { label: 'Total Topics', value: totalTopicsCount, icon: Icons.BookOpen, color: 'text-sky-600 bg-white border-slate-200 shadow-sm' },
+            { label: 'Learners', fullLabel: 'Total Learners', value: learners.length, icon: Icons.Users, iconColor: 'text-[#FF9900] bg-amber-50 border-amber-200' },
+            { label: 'Modules', fullLabel: 'Total Modules', value: totalModulesCount, icon: Icons.Layers, iconColor: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
+            { label: 'Topics', fullLabel: 'Total Topics', value: totalTopicsCount, icon: Icons.BookOpen, iconColor: 'text-sky-600 bg-sky-50 border-sky-200' },
           ].map((stat, idx) => (
-            <div key={idx} className={cn("border rounded-2xl p-4 flex items-center justify-between", stat.color)}>
-              <div className="space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-450 block tracking-wider font-heading">
-                  {stat.label}
+            <div key={idx} className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex items-center justify-between shadow-2xs min-w-0">
+              <div className="min-w-0 flex-1 pr-1">
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 block tracking-wider truncate">
+                  <span className="hidden sm:inline">{stat.fullLabel}</span>
+                  <span className="sm:hidden">{stat.label}</span>
                 </span>
-                <span className="text-xl font-black text-slate-850 block">
+                <span className="text-sm sm:text-xl font-bold text-slate-800 block mt-0.5 tabular-nums truncate">
                   {stat.value}
                 </span>
               </div>
-              <stat.icon className="w-8 h-8 opacity-45" />
+              <div className={cn("w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center border shadow-2xs flex-shrink-0", stat.iconColor)}>
+                <stat.icon className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+              </div>
             </div>
           ))}
         </div>
 
-        {/* TABLE */}
-        <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+        {/* TABLE (Desktop View) */}
+        <div className="hidden md:block bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-[10px] uppercase font-black tracking-wider text-slate-450 bg-slate-50/50">
                   <th className="py-4 px-6">Learner Account</th>
-                  <th className="py-4 px-6 text-center">XP</th>
-                  <th className="py-4 px-6">Current Topic</th>
-                  <th className="py-4 px-6 text-center">Current Level</th>
-                  <th className="py-4 px-6 text-center">Current Module</th>
-                  <th className="py-4 px-6 text-center">Progress</th>
+                  <th className="py-4 pl-6 pr-12 text-right md:px-6 md:text-center">XP</th>
+                  <th className="py-4 px-6 hidden md:table-cell">Current Topic</th>
+                  <th className="py-4 px-6 text-center hidden md:table-cell">Topic #</th>
+                  <th className="py-4 px-6 text-center hidden md:table-cell">Current Level</th>
+                  <th className="py-4 px-6 text-left hidden md:table-cell">Current Module</th>
+                  <th className="py-4 px-6 text-center hidden md:table-cell">Progress</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-10 text-slate-400 text-xs italic">
-                      Loading learners...
-                    </td>
-                  </tr>
+                  [1, 2, 3, 4, 5].map((n) => (
+                    <tr key={n} className="animate-pulse border-b border-slate-100">
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3.5">
+                          <div className="w-9 h-9 rounded-xl bg-slate-200/70 flex-shrink-0" />
+                          <div className="space-y-1.5">
+                            <div className="w-32 h-3.5 bg-slate-200/80 rounded-md" />
+                            <div className="w-48 h-3 bg-slate-100 rounded-md" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-4 px-6 text-center"><div className="w-12 h-4 bg-amber-100/60 rounded-md mx-auto" /></td>
+                      <td className="py-4 px-6"><div className="w-36 h-3.5 bg-slate-100 rounded-md" /></td>
+                      <td className="py-4 px-6 text-center"><div className="w-10 h-3.5 bg-slate-100 rounded-md mx-auto" /></td>
+                      <td className="py-4 px-6 text-center"><div className="w-20 h-5 bg-slate-100 rounded-md mx-auto" /></td>
+                      <td className="py-4 px-6 text-left"><div className="w-28 h-3.5 bg-slate-100 rounded-md" /></td>
+                      <td className="py-4 px-6 text-center"><div className="w-16 h-4 bg-emerald-100/60 rounded-md mx-auto" /></td>
+                    </tr>
+                  ))
                 ) : error ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-10 text-rose-450 text-xs italic">
+                    <td colSpan={7} className="text-center py-10 text-rose-450 text-xs italic">
                       {error}
                     </td>
                   </tr>
                 ) : filteredLearners.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-10 text-slate-400 text-xs italic">
+                    <td colSpan={7} className="text-center py-10 text-slate-400 text-xs italic">
                       No matching learners found.
                     </td>
                   </tr>
@@ -274,18 +293,13 @@ export default function CoreLearnersDirectoryPage() {
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className={cn(
-                                  "font-extrabold transition-colors",
+                                  "font-extrabold transition-colors text-xs",
                                   nameColor
                                 )}>
                                   {learner.name}
                                 </span>
-                                {isCrewLearner && (
-                                  <span className="px-1.5 py-0.5 rounded-md text-[8px] font-black bg-amber-100 text-amber-700 border border-amber-200 uppercase leading-none">
-                                    Crew
-                                  </span>
-                                )}
                               </div>
-                              <span className="text-slate-400 text-[10px] block mt-0.5 font-bold">
+                              <span className="text-slate-500 text-[11px] block mt-0.5 font-medium">
                                 {learner.email}
                               </span>
                             </div>
@@ -293,21 +307,32 @@ export default function CoreLearnersDirectoryPage() {
                         </td>
 
                         {/* XP */}
-                        <td className="py-4 px-6 text-center">
+                        <td className="py-4 pl-6 pr-12 text-right md:px-6 md:text-center">
                           <span className="text-amber-600 font-black">
                             {learner.xp}
                           </span>
                         </td>
 
                         {/* Current Topic */}
-                        <td className="py-4 px-6">
+                        <td className="py-4 px-6 hidden md:table-cell">
                           <span className="text-slate-600 font-semibold">
                             {learner.currentTopic ?? '—'}
                           </span>
                         </td>
 
+                        {/* Topic Number */}
+                        <td className="py-4 px-6 text-center hidden md:table-cell">
+                          {learner.currentTopicNumber ? (
+                            <span className="text-slate-600 font-bold">
+                              {learner.currentTopicNumber}/{learner.totalTopicsCount}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 font-bold">—</span>
+                          )}
+                        </td>
+
                         {/* Current Level */}
-                        <td className="py-4 px-6 text-center">
+                        <td className="py-4 px-6 text-center hidden md:table-cell">
                           {learner.currentLevel ? (
                             <span className={cn(
                               "px-2.5 py-1 rounded-xl text-[9px] font-black border uppercase tracking-wider whitespace-nowrap",
@@ -325,7 +350,7 @@ export default function CoreLearnersDirectoryPage() {
                         </td>
 
                         {/* Current Module */}
-                        <td className="py-4 px-6 text-center">
+                        <td className="py-4 px-6 text-left hidden md:table-cell">
                           <span className="text-slate-655 font-semibold text-slate-600">
                             {learner.currentModuleName ?? (isComplete ? 'Completed' : '—')}
                           </span>
@@ -337,7 +362,7 @@ export default function CoreLearnersDirectoryPage() {
                         </td>
 
                         {/* Progress */}
-                        <td className="py-4 px-6 text-center">
+                        <td className="py-4 px-6 text-center hidden md:table-cell">
                           <span className={cn(
                             "font-black",
                             isComplete ? "text-emerald-600" : "text-slate-600"
@@ -357,6 +382,172 @@ export default function CoreLearnersDirectoryPage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* MOBILE VIEW LIST */}
+        <div className="block md:hidden bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+          {/* Mobile Header Row */}
+          <div className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50 flex justify-between items-center py-3 px-4 select-none">
+            <span>Learner</span>
+            <span>XP</span>
+          </div>
+          {loading ? (
+            <div className="divide-y divide-slate-100 animate-pulse">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <div key={n} className="flex items-center justify-between py-3.5 px-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-slate-200/70 flex-shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="w-28 h-3.5 bg-slate-200/80 rounded-md" />
+                      <div className="w-40 h-3 bg-slate-100 rounded-md" />
+                    </div>
+                  </div>
+                  <div className="w-14 h-4 bg-amber-100/60 rounded-md" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="text-center py-10 text-rose-450 text-xs italic">
+              {error}
+            </div>
+          ) : filteredLearners.length === 0 ? (
+            <div className="text-center py-10 text-slate-400 text-xs italic">
+              No matching learners found.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {filteredLearners.map((learner) => {
+                const isCrewLearner = learner.role === 'CREW';
+                const isComplete = learner.isPlatformComplete;
+
+                const rowBg = isComplete
+                  ? "bg-emerald-50/60 hover:bg-emerald-50"
+                  : isCrewLearner
+                    ? "bg-amber-50/40 hover:bg-amber-50/70"
+                    : "hover:bg-slate-55 bg-white hover:bg-slate-50";
+
+                const avatarBg = isComplete
+                  ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                  : isCrewLearner
+                    ? "bg-amber-100 text-amber-700 border-amber-200"
+                    : "bg-indigo-50 text-indigo-650 border-indigo-100";
+
+                const nameColor = isComplete
+                  ? "text-emerald-800"
+                  : "text-slate-800";
+
+                const expanded = expandedLearnerId === learner.id;
+
+                return (
+                  <div
+                    key={learner.id}
+                    onClick={() => handleToggleExpand(learner.id)}
+                    className={cn("flex flex-col cursor-pointer transition-colors", rowBg)}
+                  >
+                    <div className="flex items-center gap-3 py-3.5 px-4">
+                      {/* Avatar */}
+                      <div className={cn(
+                        "w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs border flex-shrink-0",
+                        avatarBg
+                      )}>
+                        {getInitials(learner.name)}
+                      </div>
+
+                      {/* Content Area */}
+                      <div className="flex-1 min-w-0 flex flex-col justify-center">
+                        {/* Name & XP Line */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={cn("font-extrabold text-xs truncate", nameColor)}>
+                            {learner.name}
+                          </span>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <span className="text-amber-600 font-black text-xs">
+                              {learner.xp} XP
+                            </span>
+                            {expanded ? (
+                              <Icons.ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                            ) : (
+                              <Icons.ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Email */}
+                        <span className="text-slate-500 text-[11px] font-medium truncate mt-0.5">
+                          {learner.email}
+                        </span>
+                      </div>
+                    </div>
+
+                    {expanded && (
+                      <div className="px-4 pb-4 pt-1">
+                        <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 space-y-2 text-xs shadow-2xs">
+                          {/* Current Topic */}
+                          <div className="flex justify-between items-center py-1.5 border-b border-slate-200/60">
+                            <span className="text-slate-500 font-medium text-[11px]">Current Topic</span>
+                            <span className="text-slate-700 font-medium text-xs">{learner.currentTopic ?? '—'}</span>
+                          </div>
+
+                          {/* Topic # */}
+                          <div className="flex justify-between items-center py-1.5 border-b border-slate-200/60">
+                            <span className="text-slate-500 font-medium text-[11px]">Topic #</span>
+                            <span className="text-slate-700 font-medium text-xs tabular-nums">
+                              {learner.currentTopicNumber ? `${learner.currentTopicNumber}/${learner.totalTopicsCount}` : '—'}
+                            </span>
+                          </div>
+
+                          {/* Current Level */}
+                          <div className="flex justify-between items-center py-1.5 border-b border-slate-200/60">
+                            <span className="text-slate-500 font-medium text-[11px]">Current Level</span>
+                            {learner.currentLevel ? (
+                              <span className={cn(
+                                "px-2 py-0.5 rounded-md text-[9px] font-bold border uppercase tracking-wider",
+                                learner.currentLevel === 'BEGINNER'
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : learner.currentLevel === 'INTERMEDIATE'
+                                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                                    : "bg-rose-50 text-rose-700 border-rose-200"
+                              )}>
+                                {learner.currentLevel}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-medium text-xs">—</span>
+                            )}
+                          </div>
+
+                          {/* Current Module */}
+                          <div className="flex justify-between items-center py-1.5 border-b border-slate-200/60">
+                            <span className="text-slate-500 font-medium text-[11px]">Current Module</span>
+                            <div className="text-right font-medium text-xs">
+                              <span className="text-slate-700 block">{learner.currentModuleName ?? (isComplete ? 'Completed' : '—')}</span>
+                              {learner.currentModuleOrder !== null && (
+                                <span className="text-slate-400 text-[9px] font-medium block mt-0.5">#{learner.currentModuleOrder + 1}</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Progress */}
+                          <div className="flex justify-between items-center pt-1.5">
+                            <span className="text-slate-500 font-medium text-[11px]">Progress</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className={cn("font-medium text-xs tabular-nums", isComplete ? "text-emerald-700" : "text-slate-700")}>
+                                {learner.completedModulesCount} / {learner.totalModulesCount}
+                              </span>
+                              {isComplete && (
+                                <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5 uppercase">
+                                  Complete
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
       </div>

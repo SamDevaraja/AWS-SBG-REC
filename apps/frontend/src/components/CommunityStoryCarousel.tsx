@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { api } from "@/lib/api";
 
 interface TeamMember {
   id: string;
@@ -14,20 +14,12 @@ interface TeamMember {
 
 const CORE_MEMBERS: TeamMember[] = [
   {
-    id: "core-2",
-    name: "Giridharan R",
-    role: "IT Support and Management",
+    id: "core-5",
+    name: "V Thirunavukkarasu",
+    role: "Social Media Lead",
     department: "AWS Cloud Clubs REC",
-    image: "/images/core/giridharan_r.jpg",
-    accent: "#0073BB",
-  },
-  {
-    id: "core-1",
-    name: "Dilip Kannan K",
-    role: "Event Management",
-    department: "AWS Cloud Clubs REC",
-    image: "/images/core/dilip_kannan.jpg",
-    accent: "#7C3AED",
+    image: "/images/core/thirunavukkarasu.jpg",
+    accent: "#FF9900",
   },
   {
     id: "core-4",
@@ -45,14 +37,6 @@ const CORE_MEMBERS: TeamMember[] = [
     image: "/images/core/pranav_ranjan.jpg",
     accent: "#FF9900",
   },
-  {
-    id: "core-5",
-    name: "V Thirunavukkarasu",
-    role: "Social Media Lead",
-    department: "AWS Cloud Clubs REC",
-    image: "/images/core/thirunavukkarasu.jpg",
-    accent: "#16A34A",
-  },
 ];
 
 const CREW_MEMBERS: TeamMember[] = [
@@ -63,14 +47,6 @@ const CREW_MEMBERS: TeamMember[] = [
     department: "Projects & Innovation",
     image: "/images/crew/abimithren.jpg",
     accent: "#0073BB",
-  },
-  {
-    id: "crew-2",
-    name: "Abhijith K",
-    role: "Technical Associate",
-    department: "Projects & Innovation",
-    image: "/images/crew/abhijith_k.jpg",
-    accent: "#FF9900",
   },
   {
     id: "crew-3",
@@ -106,10 +82,10 @@ const CREW_MEMBERS: TeamMember[] = [
   },
   {
     id: "crew-7",
-    name: "Lakshminarasimhan",
-    role: "Technical Associate",
-    department: "Projects & Innovation",
-    image: "/images/crew/lakshminarasimhan.jpg",
+    name: "Lakshminarasimhan Uppili",
+    role: "Events Associate",
+    department: "Events & Outreach",
+    image: "/images/crew/lakshminarasimhan_uppili.jpg",
     accent: "#0073BB",
   },
   {
@@ -160,22 +136,18 @@ const CREW_MEMBERS: TeamMember[] = [
     image: "/images/crew/vs_thamizh_selvan.jpg",
     accent: "#0073BB",
   },
-];
+].sort((a, b) => a.name.localeCompare(b.name));
 
-const ALL_MEMBERS = [
+const DEFAULT_MEMBERS = [
   ...CORE_MEMBERS.map((m) => ({ ...m, type: "core" as const })),
   ...CREW_MEMBERS.map((m) => ({ ...m, type: "crew" as const })),
 ];
 
 const PAD = 6;
-const DISPLAY_MEMBERS = [
-  ...ALL_MEMBERS.slice(-PAD),
-  ...ALL_MEMBERS,
-  ...ALL_MEMBERS.slice(0, PAD),
-];
 
 function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "core" | "crew" }; isActive: boolean }) {
   const [isHovered, setIsHovered] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const shouldPopUp = isActive || isHovered;
 
   return (
@@ -187,9 +159,9 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
         flexShrink: 0,
         background: "linear-gradient(to bottom, #ffffff, #f8fafc)",
         borderRadius: 8,
-        border: shouldPopUp ? "1px solid #FF9900" : "1px solid rgba(15, 23, 42, 0.12)",
+        border: shouldPopUp ? "1px solid #E68A00" : "1px solid rgba(15, 23, 42, 0.12)",
         boxShadow: shouldPopUp
-          ? "0 12px 24px -6px rgba(255, 153, 0, 0.16), 0 4px 12px -4px rgba(255, 153, 0, 0.12)"
+          ? "0 12px 24px -6px rgba(230, 138, 0, 0.16), 0 4px 12px -4px rgba(230, 138, 0, 0.12)"
           : "0 1px 3px rgba(15, 23, 42, 0.015), 0 1px 2px rgba(15, 23, 42, 0.01)",
         overflow: "hidden",
         display: "flex",
@@ -198,24 +170,32 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
         padding: "0 0 14px 0",
         transform: shouldPopUp ? "translateY(-6px)" : "none",
         transition: "transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+        position: "relative",
       }}
     >
       {/* Image Container */}
       <div style={{
         width: "100%",
         height: 230,
-        background: "#f8fafc",
+        background: (!member.image || imageError) ? "#0f172a" : "#f8fafc",
         overflow: "hidden",
-        position: "relative"
+        position: "relative",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
       }}>
         <img
-          src={member.image}
-          alt={member.name}
+          src={(!member.image || imageError) ? "/aws-logo.svg" : member.image}
+          alt={(!member.image || imageError) ? "AWS Logo" : member.name}
+          onError={() => setImageError(true)}
           style={{
-            width: "100%",
-            height: "100%",
+            width: (!member.image || imageError) ? "50%" : "100%",
+            height: (!member.image || imageError) ? "auto" : "100%",
             display: "block",
-            objectFit: "cover",
+            objectFit: (!member.image || imageError) ? "contain" : "cover",
+            objectPosition: (member.name?.includes("Jaiganesh") || member.image?.includes("jaiganesh") || member.name?.includes("Sunchitha") || member.image?.includes("sunchitha") || member.name?.includes("Sam") || member.image?.includes("sam") || member.name?.includes("Neil") || member.image?.includes("neil") || member.name?.includes("Lakshminarasimhan") || member.image?.includes("lakshminarasimhan"))
+              ? "top center"
+              : "center center",
             transition: "transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)",
           }}
         />
@@ -235,7 +215,7 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
         <h3 style={{
           fontSize: 14,
           fontWeight: 700,
-          color: shouldPopUp ? "#FF9900" : "#0f172a",
+          color: shouldPopUp ? "#E68A00" : "#0f172a",
           margin: "0 0 6px 0",
           letterSpacing: "-0.01em",
           textOverflow: "ellipsis",
@@ -254,9 +234,9 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
             fontWeight: 800,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
-            color: member.type === "core" ? "#FF9900" : "#0073BB",
-            background: member.type === "core" ? "rgba(255, 153, 0, 0.06)" : "rgba(0, 115, 187, 0.06)",
-            border: `1px solid ${member.type === "core" ? "rgba(255, 153, 0, 0.12)" : "rgba(0, 115, 187, 0.12)"}`,
+            color: member.type === "core" ? "#E68A00" : "#0073BB",
+            background: member.type === "core" ? "rgba(230, 138, 0, 0.06)" : "rgba(0, 115, 187, 0.06)",
+            border: `1px solid ${member.type === "core" ? "rgba(230, 138, 0, 0.12)" : "rgba(0, 115, 187, 0.12)"}`,
             borderRadius: 3,
             padding: "1px 5px",
             display: "inline-block",
@@ -275,8 +255,20 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
             display: "inline-flex",
             alignItems: "center",
             gap: 4.5,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            maxWidth: "100%",
           }}>
-            <span style={{ width: 4.5, height: 4.5, borderRadius: "50%", background: member.accent }} />
+            <span style={{
+              width: 4.5,
+              height: 4.5,
+              borderRadius: "50%",
+              background: (member.type === "core" || member.role?.toLowerCase().includes("social media") || member.name?.toLowerCase().includes("thirunavukkarasu"))
+                ? "#FF9900"
+                : (member.accent || "#0073BB"),
+              flexShrink: 0
+            }} />
             {member.role}
           </span>
         )}
@@ -285,15 +277,121 @@ function TeamMemberCard({ member, isActive }: { member: TeamMember & { type: "co
   );
 }
 
-export default function OurTeamShowcase() {
-  const [currentIndex, setCurrentIndex] = useState(() => {
-    const captIdx = ALL_MEMBERS.findIndex((m) => m.role === "Captain");
-    return captIdx !== -1 ? captIdx + PAD : PAD;
-  });
+interface OurTeamShowcaseProps {
+  previewData?: any[];
+  filterType?: "core" | "crew" | "developers" | "all";
+  title?: string;
+  subtitle?: string;
+  badge?: string;
+  id?: string;
+}
+
+export default function OurTeamShowcase({
+  previewData,
+  filterType = "all",
+  title,
+  subtitle,
+  badge,
+  id = "team",
+}: OurTeamShowcaseProps = {}) {
+  const [fetchedMembers, setFetchedMembers] = useState<(TeamMember & { type: "core" | "crew" })[]>(previewData as any || DEFAULT_MEMBERS);
+  const [currentIndex, setCurrentIndex] = useState(PAD);
   const [isTransitioning, setIsTransitioning] = useState(true);
   const [hasReached, setHasReached] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (previewData) {
+      setFetchedMembers(previewData as any);
+    }
+  }, [previewData]);
+
+  useEffect(() => {
+    if (previewData) return;
+    let active = true;
+    api.get<any[]>("/homepage/team")
+      .then((res) => {
+        if (active && res && res.length > 0) {
+          const mapped = res.map((m) => {
+            if (m.type === "core" || m.name?.toLowerCase().includes("thirunavukkarasu") || m.role?.toLowerCase().includes("social media")) {
+              return { ...m, accent: "#FF9900" };
+            }
+            return m;
+          });
+          setFetchedMembers(mapped as any);
+        }
+      })
+      .catch((err) => {
+        // Silently use fallback default team data
+      });
+    return () => { active = false; };
+  }, [previewData]);
+
+  const allMembers = useMemo(() => {
+    if (!fetchedMembers || fetchedMembers.length === 0) return [];
+    if (filterType === "developers") {
+      const orderKeys = [
+        "sam devaraja",
+        "rannesh",
+        "jaiganesh",
+        "neil",
+        "sudhish",
+        "balaambiga",
+        "sunchitha",
+        "goutham",
+        "abimithren",
+        "harini",
+        "thamizh",
+      ];
+      const devList = fetchedMembers.filter(
+        (m) =>
+          m.type === "crew" &&
+          !m.name.toLowerCase().includes("lakshminarasimhan")
+      );
+      devList.sort((a, b) => {
+        const idxA = orderKeys.findIndex((k) => a.name.toLowerCase().includes(k));
+        const idxB = orderKeys.findIndex((k) => b.name.toLowerCase().includes(k));
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      });
+      return devList;
+    }
+    if (filterType === "core") {
+      return fetchedMembers.filter((m) => m.type === "core");
+    }
+    if (filterType === "crew") {
+      return fetchedMembers
+        .filter((m) => m.type === "crew")
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+    // Default / "Meet the Team": Core members in fixed hierarchy followed by Crew in alphabetical order
+    const coreList = fetchedMembers.filter((m) => m.type === "core");
+    const crewList = fetchedMembers
+      .filter((m) => m.type === "crew")
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return [...coreList, ...crewList];
+  }, [fetchedMembers, filterType]);
+
+  const displayMembers = useMemo(() => {
+    if (allMembers.length === 0) return [];
+    return [
+      ...allMembers.slice(-PAD),
+      ...allMembers,
+      ...allMembers.slice(0, PAD),
+    ];
+  }, [allMembers]);
+
+  // Adjust current index on members load/update
+  useEffect(() => {
+    if (allMembers.length === 0) return;
+    if (filterType === "developers") {
+      const samIdx = allMembers.findIndex((m) => m.name.toLowerCase().includes("sam devaraja"));
+      setCurrentIndex(samIdx !== -1 ? samIdx + PAD : PAD);
+    } else {
+      const captIdx = allMembers.findIndex((m) => m.role === "Captain");
+      setCurrentIndex(captIdx !== -1 ? captIdx + PAD : PAD);
+    }
+  }, [allMembers, filterType]);
 
   // Intersection Observer to detect when section reaches the viewport
   useEffect(() => {
@@ -301,9 +399,16 @@ export default function OurTeamShowcase() {
       ([entry]) => {
         if (entry.isIntersecting) {
           setHasReached(true);
-          const captIdx = ALL_MEMBERS.findIndex((m) => m.role === "Captain");
-          if (captIdx !== -1) {
-            setCurrentIndex(captIdx + PAD);
+          if (filterType === "developers") {
+            const samIdx = allMembers.findIndex((m) => m.name.toLowerCase().includes("sam devaraja"));
+            if (samIdx !== -1) {
+              setCurrentIndex(samIdx + PAD);
+            }
+          } else {
+            const captIdx = allMembers.findIndex((m) => m.role === "Captain");
+            if (captIdx !== -1) {
+              setCurrentIndex(captIdx + PAD);
+            }
           }
         }
       },
@@ -317,16 +422,16 @@ export default function OurTeamShowcase() {
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [allMembers]);
 
   // Auto swap every 3 seconds, resets timer on index change
   useEffect(() => {
-    if (!hasReached) return;
+    if (!hasReached || allMembers.length === 0) return;
     const timer = setInterval(() => {
       setCurrentIndex((prev) => prev + 1);
     }, 3000);
     return () => clearInterval(timer);
-  }, [currentIndex, hasReached]);
+  }, [currentIndex, hasReached, allMembers]);
 
   // Re-enable transitions after browser reflow
   useEffect(() => {
@@ -349,47 +454,65 @@ export default function OurTeamShowcase() {
   };
 
   const handleTransitionEnd = () => {
-    if (currentIndex >= ALL_MEMBERS.length + PAD) {
+    if (allMembers.length === 0) return;
+    if (currentIndex >= allMembers.length + PAD) {
       setIsTransitioning(false);
-      setCurrentIndex(currentIndex - ALL_MEMBERS.length);
+      setCurrentIndex(currentIndex - allMembers.length);
     } else if (currentIndex < PAD) {
       setIsTransitioning(false);
-      setCurrentIndex(currentIndex + ALL_MEMBERS.length);
+      setCurrentIndex(currentIndex + allMembers.length);
     }
   };
+
+  const isSamActive = useMemo(() => {
+    if (!displayMembers || !displayMembers[currentIndex]) return false;
+    return displayMembers[currentIndex].name.toLowerCase().includes("sam devaraja");
+  }, [displayMembers, currentIndex]);
+
+  if (allMembers.length === 0) return null;
+
+  const isDevelopersSection = filterType === "developers";
+  const bgImage = isDevelopersSection ? "/images/tech_doodle_white_bg.png" : "/images/crew_doodle_white_bg.png";
 
   return (
     <section
       ref={sectionRef}
-      id="team"
+      id={id}
       style={{
         width: "100%",
-        background: "#f8fafc",
-        backgroundImage: "radial-gradient(circle at 10% 20%, rgba(255, 153, 0, 0.04) 0%, transparent 45%), radial-gradient(circle at 90% 80%, rgba(0, 115, 187, 0.04) 0%, transparent 45%), radial-gradient(#e2e8f0 1px, transparent 1px)",
-        backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+        backgroundColor: "#ffffff",
+        backgroundImage: `linear-gradient(to bottom, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0.75) 100%), url('${bgImage}')`,
+        backgroundSize: "450px auto",
+        backgroundRepeat: "repeat",
+        backgroundPosition: "center",
         position: "relative",
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: "36px 0 44px",
+        padding: "44px 0 52px",
         scrollMarginTop: "100px",
-        borderTop: "1px solid #e2e8f0",
+        borderTop: previewData ? "none" : "1px solid #f1f5f9",
+        borderBottom: previewData ? "none" : "1px solid #f1f5f9",
       }}
     >
-
-      {/* ── DOT GRID RADIAL FADE MASK ── */}
-      <div style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "radial-gradient(circle at center, transparent 40%, #ffffff 90%)",
-        pointerEvents: "none",
-        zIndex: 1,
-      }} />
+      <style>{`
+        @media (max-width: 1024px) {
+          .team-mobile-nav-buttons {
+            display: flex !important;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 24px;
+            width: 100%;
+            position: relative;
+            z-index: 30;
+          }
+          .team-desktop-btn {
+            display: none !important;
+          }
+        }
+      `}</style>
 
       {/* ── HEADER ── */}
       <div style={{ textAlign: "center", marginBottom: 28, position: "relative", zIndex: 10, padding: "0 24px" }}>
@@ -398,11 +521,11 @@ export default function OurTeamShowcase() {
           fontWeight: 700,
           letterSpacing: "0.15em",
           textTransform: "uppercase",
-          color: "#FF9900",
+          color: "#E68A00",
           display: "block",
           marginBottom: "8px",
         }}>
-          OUR TEAM
+          {badge || (filterType === "core" ? "CORE TEAM" : filterType === "crew" ? "CREW MEMBERS" : "OUR TEAM")}
         </span>
 
         <h2 style={{
@@ -413,19 +536,25 @@ export default function OurTeamShowcase() {
           letterSpacing: "-0.025em",
           lineHeight: 1.2
         }}>
-          Meet the Team
+          {title || (filterType === "core" ? "Core Leadership" : filterType === "crew" ? "Crew Members" : "Meet the Team")}
         </h2>
         <p style={{
           fontSize: "15px",
           color: "#475569",
           margin: 0,
           fontWeight: 400,
-          maxWidth: "480px",
+          maxWidth: "520px",
           marginLeft: "auto",
           marginRight: "auto",
           lineHeight: 1.6,
         }}>
-          The talented student leaders, developers, and designers driving the AWS Cloud Club community at REC.
+          {subtitle || (
+            filterType === "core"
+              ? "The student leaders, captains, and technical leads guiding AWS Cloud Club REC."
+              : filterType === "crew"
+              ? "The passionate associates, developers, and team contributors building innovations and events."
+              : "The talented student leaders, developers, and designers driving the AWS Cloud Club community at REC."
+          )}
         </p>
       </div>
 
@@ -436,125 +565,179 @@ export default function OurTeamShowcase() {
           overflow: "hidden",
           position: "relative",
           zIndex: 10,
-          padding: "20px 0",
+          padding: "20px 0 10px",
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
         }}
       >
-        {/* Left Arrow Button */}
-        <button
-          onClick={handlePrev}
-          aria-label="Previous Team Member"
-          style={{
-            position: "absolute",
-            left: "24px",
-            zIndex: 30,
-            width: "44px",
-            height: "44px",
-            borderRadius: "50%",
-            background: "rgba(255, 255, 255, 0.85)",
-            backdropFilter: "blur(8px)",
-            border: "1px solid rgba(15, 23, 42, 0.08)",
-            boxShadow: "0 4px 12px rgba(15, 23, 42, 0.06)",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#475569",
-            transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "#FF9900";
-            e.currentTarget.style.color = "#FFFFFF";
-            e.currentTarget.style.borderColor = "#FF9900";
-            e.currentTarget.style.boxShadow = "0 8px 16px rgba(255, 153, 0, 0.25)";
-            e.currentTarget.style.transform = "scale(1.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "rgba(255, 255, 255, 0.85)";
-            e.currentTarget.style.color = "#475569";
-            e.currentTarget.style.borderColor = "rgba(15, 23, 42, 0.08)";
-            e.currentTarget.style.boxShadow = "0 4px 12px rgba(15, 23, 42, 0.06)";
-            e.currentTarget.style.transform = "none";
-          }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
+        {/* Carousel Content Row */}
+        <div style={{ width: "100%", display: "flex", alignItems: "center", position: "relative" }}>
+          {/* Left Arrow Button */}
+          <button
+            onClick={handlePrev}
+            className="team-desktop-btn"
+            aria-label="Previous Team Member"
+            style={{
+              position: "absolute",
+              left: "24px",
+              zIndex: 30,
+              width: "44px",
+              height: "44px",
+              borderRadius: "50%",
+              background: "rgba(255, 255, 255, 0.85)",
+              backdropFilter: "blur(8px)",
+              border: "1px solid rgba(15, 23, 42, 0.08)",
+              boxShadow: "0 4px 12px rgba(15, 23, 42, 0.06)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#475569",
+              transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#E68A00";
+              e.currentTarget.style.color = "#FFFFFF";
+              e.currentTarget.style.borderColor = "#E68A00";
+              e.currentTarget.style.boxShadow = "0 8px 16px rgba(230, 138, 0, 0.25)";
+              e.currentTarget.style.transform = "scale(1.08)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(255, 255, 255, 0.85)";
+              e.currentTarget.style.color = "#475569";
+              e.currentTarget.style.borderColor = "rgba(15, 23, 42, 0.08)";
+              e.currentTarget.style.boxShadow = "0 4px 12px rgba(15, 23, 42, 0.06)";
+              e.currentTarget.style.transform = "none";
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
 
-        {/* Right Arrow Button */}
-        <button
-          onClick={handleNext}
-          aria-label="Next Team Member"
-          style={{
-            position: "absolute",
-            right: "24px",
-            zIndex: 30,
-            width: "44px",
-            height: "44px",
-            borderRadius: "50%",
-            background: "rgba(255, 255, 255, 0.85)",
-            backdropFilter: "blur(8px)",
-            border: "1px solid rgba(15, 23, 42, 0.08)",
-            boxShadow: "0 4px 12px rgba(15, 23, 42, 0.06)",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#475569",
-            transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "#FF9900";
-            e.currentTarget.style.color = "#FFFFFF";
-            e.currentTarget.style.borderColor = "#FF9900";
-            e.currentTarget.style.boxShadow = "0 8px 16px rgba(255, 153, 0, 0.25)";
-            e.currentTarget.style.transform = "scale(1.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "rgba(255, 255, 255, 0.85)";
-            e.currentTarget.style.color = "#475569";
-            e.currentTarget.style.borderColor = "rgba(15, 23, 42, 0.08)";
-            e.currentTarget.style.boxShadow = "0 4px 12px rgba(15, 23, 42, 0.06)";
-            e.currentTarget.style.transform = "none";
-          }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
+          {/* Right Arrow Button */}
+          <button
+            onClick={handleNext}
+            className="team-desktop-btn"
+            aria-label="Next Team Member"
+            style={{
+              position: "absolute",
+              right: "24px",
+              zIndex: 30,
+              width: "44px",
+              height: "44px",
+              borderRadius: "50%",
+              background: "rgba(255, 255, 255, 0.85)",
+              backdropFilter: "blur(8px)",
+              border: "1px solid rgba(15, 23, 42, 0.08)",
+              boxShadow: "0 4px 12px rgba(15, 23, 42, 0.06)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#475569",
+              transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#E68A00";
+              e.currentTarget.style.color = "#FFFFFF";
+              e.currentTarget.style.borderColor = "#E68A00";
+              e.currentTarget.style.boxShadow = "0 8px 16px rgba(230, 138, 0, 0.25)";
+              e.currentTarget.style.transform = "scale(1.08)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(255, 255, 255, 0.85)";
+              e.currentTarget.style.color = "#475569";
+              e.currentTarget.style.borderColor = "rgba(15, 23, 42, 0.08)";
+              e.currentTarget.style.boxShadow = "0 4px 12px rgba(15, 23, 42, 0.06)";
+              e.currentTarget.style.transform = "none";
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
 
-        {/* Carousel Track */}
-        <div
-          ref={containerRef}
-          onTransitionEnd={handleTransitionEnd}
-          style={{
-            display: "flex",
-            gap: "20px",
-            transition: isTransitioning ? "transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)" : "none",
-            transform: `translateX(calc(50% - 120px - ${currentIndex * 260}px))`,
-            width: "100%",
-          }}
-        >
-          {DISPLAY_MEMBERS.map((member, index) => (
-            <div
-              key={`${member.id}-${index}`}
-              onClick={() => {
-                if (isTransitioning) {
-                  setCurrentIndex(index);
-                }
-              }}
-              style={{
-                width: 240,
-                flexShrink: 0,
-                opacity: currentIndex === index ? 1 : 0.75,
-                transition: "opacity 0.4s ease",
-              }}
-            >
-              <TeamMemberCard member={member} isActive={currentIndex === index} />
-            </div>
-          ))}
+          {/* Carousel Track */}
+          <div
+            ref={containerRef}
+            onTransitionEnd={handleTransitionEnd}
+            style={{
+              display: "flex",
+              gap: "20px",
+              transition: isTransitioning
+                ? `transform ${isSamActive ? "1.2s" : "0.6s"} cubic-bezier(0.16, 1, 0.3, 1)`
+                : "none",
+              transform: `translateX(calc(50% - 120px - ${currentIndex * 260}px))`,
+              width: "100%",
+            }}
+          >
+            {displayMembers.map((member, index) => (
+              <div
+                key={`${member.id}-${index}`}
+                onClick={() => {
+                  if (isTransitioning) {
+                    setCurrentIndex(index);
+                  }
+                }}
+                style={{
+                  width: 240,
+                  flexShrink: 0,
+                  opacity: currentIndex === index ? 1 : 0.75,
+                  transition: "opacity 0.4s ease",
+                }}
+              >
+                <TeamMemberCard member={member} isActive={currentIndex === index} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Mobile Navigation Buttons (Repositioned below carousel to avoid overlaps) */}
+        <div className="team-mobile-nav-buttons" style={{ display: "none" }}>
+          <button
+            onClick={handlePrev}
+            aria-label="Previous Team Member"
+            style={{
+              width: "42px",
+              height: "42px",
+              borderRadius: "50%",
+              background: "rgba(255, 255, 255, 0.9)",
+              border: "1px solid rgba(15, 23, 42, 0.08)",
+              boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#475569",
+              cursor: "pointer",
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <button
+            onClick={handleNext}
+            aria-label="Next Team Member"
+            style={{
+              width: "42px",
+              height: "42px",
+              borderRadius: "50%",
+              background: "rgba(255, 255, 255, 0.9)",
+              border: "1px solid rgba(15, 23, 42, 0.08)",
+              boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#475569",
+              cursor: "pointer",
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
         </div>
       </div>
     </section>

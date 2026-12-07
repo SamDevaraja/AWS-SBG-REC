@@ -10,11 +10,13 @@ import {
   MapPin,
   Users,
   CheckCircle,
+  CheckCircle2,
   AlertCircle,
   Info,
   TrendingUp,
   List,
 } from 'lucide-react';
+import { getPosterSrcAndPosition, getEventRegistrationCount, isEventCompleted } from '@/lib/utils';
 import type { EventStatus, EventMode, Announcement, EventAgenda, EventSpeaker } from '@/lib/types';
 
 function formatDate(dateString: string): string {
@@ -155,7 +157,10 @@ export default function EventDetailsPage() {
     Array.isArray(announcementsData) ? announcementsData : []
   ) as Announcement[];
   const registrations = registrationsData?.data || [];
-  const totalRegistrations = registrationsData?.total || event?.registrations?.length || 0;
+  const totalRegistrations =
+    typeof registrationsData?.total === 'number'
+      ? registrationsData.total
+      : getEventRegistrationCount(event);
 
   const sc = event ? statusConfig(event.status) : null;
   const mc = event ? modeConfig(event.mode) : null;
@@ -243,13 +248,19 @@ export default function EventDetailsPage() {
                 <div className="w-full md:w-[280px] lg:w-[320px] shrink-0 md:sticky md:top-6 space-y-6 mx-auto md:mx-0">
                   {/* Poster Container */}
                   {event.posterImage ? (
-                    <div className="relative w-full aspect-square bg-slate-50 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center shadow-sm">
-                      <img
-                        src={event.posterImage}
-                        alt={event.title}
-                        className="relative z-10 max-w-full max-h-full object-contain"
-                      />
-                    </div>
+                    (() => {
+                      const { src: imgPosterSrc, position: imgPosterPosition } = getPosterSrcAndPosition(event.posterImage);
+                      return (
+                        <div className="relative w-full aspect-square bg-slate-50 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center shadow-sm">
+                          <img
+                            src={imgPosterSrc}
+                            alt={event.title}
+                            className="relative z-10 max-w-full max-h-full object-contain"
+                            style={{ objectPosition: imgPosterPosition }}
+                          />
+                        </div>
+                      );
+                    })()
                   ) : (
                     <div className="w-full aspect-square bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center">
                       <Users className="w-12 h-12 text-slate-300" />
@@ -329,25 +340,25 @@ export default function EventDetailsPage() {
                   Event Details
                 </h3>
 
-                <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-y-5 gap-x-6">
                   {/* Date */}
                   {event.date && (
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3">
                       <Calendar className="w-5 h-5 text-slate-400 mt-0.5 shrink-0" />
                       <div>
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Date</span>
-                        <span className="text-sm sm:text-base font-extrabold text-slate-800 block mt-1">{formatDate(event.date)}</span>
+                        <span className="text-[14.5px] font-bold text-slate-800 block mt-0.5">{formatDate(event.date)}</span>
                       </div>
                     </div>
                   )}
 
                   {/* Time */}
                   {event.time && (
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3">
                       <Clock className="w-5 h-5 text-slate-400 mt-0.5 shrink-0" />
                       <div>
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Time & Mode</span>
-                        <span className="text-sm sm:text-base font-extrabold text-slate-800 block mt-1">
+                        <span className="text-[14.5px] font-bold text-slate-800 block mt-0.5">
                           {event.time}{event.mode ? ` (${event.mode})` : ''}
                         </span>
                       </div>
@@ -356,22 +367,22 @@ export default function EventDetailsPage() {
 
                   {/* Venue */}
                   {event.venue && (
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3 sm:col-span-2 lg:col-span-1">
                       <MapPin className="w-5 h-5 text-slate-400 mt-0.5 shrink-0" />
                       <div>
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Location / Venue</span>
-                        <span className="text-sm sm:text-base font-extrabold text-slate-800 block mt-1 leading-snug">{event.venue}</span>
+                        <span className="text-[14.5px] font-bold text-slate-800 block mt-0.5 leading-snug">{event.venue}</span>
                       </div>
                     </div>
                   )}
 
                   {/* Registration Deadline */}
                   {event.registrationDeadline && (
-                    <div className="flex items-start gap-3.5 pt-4 border-t border-slate-100">
+                    <div className="flex items-start gap-3 sm:col-span-2 lg:col-span-1 pt-4 border-t border-slate-100 sm:border-none sm:pt-0">
                       <AlertCircle className="w-5 h-5 text-rose-500 mt-0.5 shrink-0" />
                       <div>
                         <span className="text-[11px] font-bold text-rose-500 uppercase tracking-wider block">Registration Deadline</span>
-                        <span className="text-sm sm:text-base font-extrabold text-rose-600 block mt-1 leading-snug">
+                        <span className="text-[14.5px] font-bold text-rose-600 block mt-0.5 leading-snug">
                           {formatDateTime(event.registrationDeadline)}
                         </span>
                       </div>
@@ -383,18 +394,24 @@ export default function EventDetailsPage() {
               {/* Capacity Progress Bar */}
               <div className="pt-6 border-t border-slate-100 space-y-2.5">
                 <div className="flex items-center gap-2 mb-2">
-                  <TrendingUp className="w-4 h-4 text-slate-400" />
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Capacity</h3>
+                  {isEventCompleted(event) ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  ) : (
+                    <TrendingUp className="w-4 h-4 text-slate-400" />
+                  )}
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    {isEventCompleted(event) ? 'Event Attendance' : 'Capacity'}
+                  </h3>
                 </div>
                 <div className="flex justify-between items-center text-sm font-bold text-slate-700">
-                  <span>Seats Filled</span>
+                  <span>{isEventCompleted(event) ? 'Attendance Ratio' : 'Seats Filled'}</span>
                   <span>{Math.round(capacityPercent)}%</span>
                 </div>
 
                 <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/40">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      capacityPercent >= 100 ? 'bg-rose-500' : 'bg-[#FF9900]'
+                      isEventCompleted(event) ? 'bg-slate-500' : capacityPercent >= 100 ? 'bg-rose-500' : 'bg-[#FF9900]'
                     }`}
                     style={{ width: `${Math.min(100, Math.max(2, capacityPercent))}%` }}
                   />
@@ -402,13 +419,19 @@ export default function EventDetailsPage() {
 
                 <div className="flex justify-between items-center text-xs text-slate-500 font-bold">
                   <span>{totalRegistrations} Registered</span>
-                  <span>{seatsLeft !== null ? `${seatsLeft} Seats Available` : 'No limit'}</span>
+                  <span>
+                    {isEventCompleted(event)
+                      ? 'Event Concluded'
+                      : seatsLeft !== null
+                        ? `${seatsLeft} Seats Available`
+                        : 'No limit'}
+                  </span>
                 </div>
               </div>
 
               {/* Agenda Quick Summary (Desktop) */}
               {agenda.length > 0 && (
-                <div className="pt-6 border-t border-slate-100 space-y-3">
+                <div className="hidden lg:block pt-6 border-t border-slate-100 space-y-3">
                   <div className="flex items-center gap-2">
                     <List className="w-4 h-4 text-slate-400" />
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Agenda</h3>

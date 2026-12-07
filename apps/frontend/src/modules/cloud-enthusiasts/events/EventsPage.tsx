@@ -9,10 +9,10 @@ import { EC2ConsoleLoader, AnimatedEmptyState, ErrorAlert } from '../shared/comp
 import {
   Search, Filter, Users, Calendar, MapPin,
   LayoutGrid, List, Clock, ArrowRight,
-  HelpCircle, ChevronDown
+  HelpCircle, ChevronDown, QrCode
 } from 'lucide-react';
 import { EVENT_CATEGORIES, AVAILABILITY_FILTERS } from '../../../context/mockData';
-import { getPosterSrcAndPosition } from '@/lib/utils';
+import { getPosterSrcAndPosition, isEventCompleted } from '@/lib/utils';
 
 const getCategoryStyle = (category: string) => {
   const c = category.toUpperCase();
@@ -45,12 +45,14 @@ const TruncatedDescription = ({
   description,
   eventId,
   className = "text-slate-500 text-xs leading-relaxed",
-  linkSizeClass = "text-xs"
+  linkSizeClass = "text-xs",
+  isDark = false,
 }: {
   description: string;
   eventId: string;
   className?: string;
   linkSizeClass?: string;
+  isDark?: boolean;
 }) => {
   const [isTruncated, setIsTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -82,7 +84,13 @@ const TruncatedDescription = ({
         {description}
       </p>
       {isTruncated && (
-        <span className={`absolute bottom-0 right-0 bg-gradient-to-l from-white via-white to-transparent pl-8 text-[#FF9900] hover:text-orange-600 font-semibold ${linkSizeClass} transition-colors`}>
+        <span
+          className={`absolute bottom-0 right-0 ${
+            isDark
+              ? 'bg-gradient-to-l from-slate-900 via-slate-900/90 to-transparent'
+              : 'bg-gradient-to-l from-white via-white to-transparent'
+          } pl-8 text-[#FF9900] hover:text-orange-400 font-semibold ${linkSizeClass} transition-colors`}
+        >
           <Link href={`/events/${eventId}`}>
             show more..
           </Link>
@@ -141,10 +149,22 @@ export default function EventsPage() {
     return [...upcoming, ...ended];
   }, [events]);
 
-  const selectCls = "appearance-none pl-9 pr-9 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 focus:border-[#FF9900] focus:bg-white focus:outline-none rounded-[6px] text-[12.5px] text-slate-600 cursor-pointer transition-all";
+  const showScannerButton = useMemo(() => {
+    if (!events) return false;
+    return events.some(ev => ev.onSpotEnabled);
+  }, [events]);
+
+  const selectCls = "w-full appearance-none pl-8.5 pr-7 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 focus:border-[#FF9900] focus:bg-white focus:outline-none rounded-lg text-[12.5px] text-slate-700 cursor-pointer transition-all font-medium truncate";
 
   return (
-    <section className="w-full min-h-screen py-6 px-4 sm:py-8 sm:px-8 bg-[#F8F9FA] flex flex-col items-center">
+    <section 
+      className="w-full min-h-screen py-6 px-4 sm:py-8 sm:px-8 flex flex-col items-center antialiased"
+      style={{
+        backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '480px auto',
+      }}
+    >
 
       <div className="max-w-[1600px] w-full flex flex-col gap-6 z-10">
 
@@ -170,92 +190,106 @@ export default function EventsPage() {
               Browse active cloud bootcamps, security workshops, and expert sessions. Reserve your seat instantly.
             </p>
           </div>
+
+          {showScannerButton && (
+            <Link
+              href="/events/on-spot-scanner"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 hover:text-slate-900 rounded-xl text-[12px] font-semibold transition-all shadow-sm cursor-pointer"
+            >
+              <QrCode size={14} className="text-[#FF9900] stroke-[2.5]" />
+              On-Spot Scanner
+            </Link>
+          )}
         </div>
 
         {/* ── Filters + View Toggle ── */}
-        <div className="bg-white border border-slate-200 rounded-[6px] shadow-sm px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-3.5 sm:px-5 sm:py-3.5">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
 
             {/* Search */}
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <div className="relative w-full lg:max-w-xs">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
               <input
                 type="text"
                 placeholder="Search events..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 focus:border-[#FF9900] focus:bg-white focus:outline-none rounded-[6px] text-[13px] text-slate-700 placeholder-slate-400 transition-all"
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 focus:border-[#FF9900] focus:bg-white focus:outline-none rounded-lg text-[13px] text-slate-700 placeholder-slate-400 transition-all font-medium"
               />
             </div>
 
-            {/* Category Filter */}
-            <div className="relative shrink-0">
-              <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className={selectCls}
-              >
-                <option value="All">All Categories</option>
-                {categories.slice(1).map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+            {/* Category + Availability Filter Row */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 w-full lg:w-auto">
+              {/* Category Filter */}
+              <div className="relative w-full sm:w-auto">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className={selectCls}
+                >
+                  <option value="All">All Categories</option>
+                  {categories.slice(1).map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+              </div>
+
+              {/* Availability Filter */}
+              <div className="relative w-full sm:w-auto">
+                <Users className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+                <select
+                  value={availability}
+                  onChange={(e) => setAvailability(e.target.value)}
+                  className={selectCls}
+                >
+                  {AVAILABILITY_FILTERS.map((filter) => (
+                    <option key={filter.value} value={filter.value}>{filter.label}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+              </div>
             </div>
 
-            {/* Availability Filter */}
-            <div className="relative shrink-0">
-              <Users className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-              <select
-                value={availability}
-                onChange={(e) => setAvailability(e.target.value)}
-                className={selectCls}
-              >
-                {AVAILABILITY_FILTERS.map((filter) => (
-                  <option key={filter.value} value={filter.value}>{filter.label}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-            </div>
+            {/* Bottom Row on Mobile (Spacer + Count + View Toggle on Desktop) */}
+            <div className="flex items-center justify-between lg:justify-end gap-3 w-full lg:w-auto lg:flex-1">
+              {/* Left Side: View Toggle + Clear */}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 shrink-0">
+                  <button
+                    onClick={() => setViewMode('grid')}
+                    className={`p-1.5 rounded-md transition cursor-pointer border-none ${viewMode === 'grid' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-400 hover:text-slate-650 bg-transparent'}`}
+                    title="Grid View"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setViewMode('list')}
+                    className={`p-1.5 rounded-md transition cursor-pointer border-none ${viewMode === 'list' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-400 hover:text-slate-650 bg-transparent'}`}
+                    title="List View"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
-            {/* Spacer */}
-            <div className="flex-1" />
+                {(searchInput !== '' || category !== 'All' || availability !== 'All') && (
+                  <button
+                    onClick={clearFilters}
+                    className="text-xs font-bold text-[#FF9900] hover:text-orange-700 transition-colors cursor-pointer border-none bg-transparent shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
 
-            {/* Clear */}
-            {(searchInput !== '' || category !== 'All' || availability !== 'All') && (
-              <button
-                onClick={clearFilters}
-                className="text-[12px] font-semibold text-[#FF9900] hover:text-orange-700 transition-colors cursor-pointer border-none bg-transparent shrink-0"
-              >
-                Clear
-              </button>
-            )}
-
-            {/* Event Count */}
-            <p className="text-[12px] font-medium text-slate-500 whitespace-nowrap shrink-0 m-0 flex items-center">
-              {isLoading ? 'Loading...' : sortedEvents.length > 0
-                ? <span><strong className="text-slate-700 font-semibold">{sortedEvents.length}</strong> event{sortedEvents.length !== 1 ? 's' : ''}{isRefetching && <span className="ml-1.5 text-[10px] text-[#FF9900]">(syncing...)</span>}</span>
-                : null
-              }
-            </p>
-
-            {/* View toggle */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-[6px] border border-slate-200 shrink-0">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-[4px] transition cursor-pointer border-none ${viewMode === 'grid' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-650 bg-transparent'}`}
-                title="Grid View"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-[4px] transition cursor-pointer border-none ${viewMode === 'list' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-650 bg-transparent'}`}
-                title="List View"
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
+              {/* Right Side: Event Count */}
+              <p className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0 m-0 flex items-center">
+                {isLoading ? 'Loading...' : sortedEvents.length > 0
+                  ? <span><strong className="text-slate-800 font-bold">{sortedEvents.length}</strong> event{sortedEvents.length !== 1 ? 's' : ''}{isRefetching && <span className="ml-1.5 text-[10px] text-[#FF9900]">(syncing...)</span>}</span>
+                  : null
+                }
+              </p>
             </div>
 
           </div>
@@ -339,8 +373,8 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
   const { event_id, title, short_description, category, mode, start_datetime, venue, event_status, max_capacity, registered = 0, banner_url } = event;
   const seatsLeft = Math.max(0, max_capacity - registered);
   const isFull = seatsLeft === 0;
-  const isEnded = event_status === 'Ended';
-  const isOngoing = event_status === 'Ongoing';
+  const isEnded = event_status === 'Ended' || isEventCompleted(event);
+  const isOngoing = event_status === 'Ongoing' && !isEnded;
 
   const cardRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
@@ -376,14 +410,13 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
       ref={cardRef}
       className={`group rounded-[6px] overflow-hidden transition-all duration-300 flex flex-col h-full relative cursor-pointer ${
         isEnded
-          ? 'bg-slate-900 border border-slate-500 hover:border-[#FF9900]/50 hover:shadow-[0_0_0_3px_rgba(255,153,0,0.12),0_8px_24px_rgba(255,153,0,0.10)] hover:-translate-y-1 ended-blur'
+          ? 'bg-slate-950 border border-slate-800 hover:border-[#FF9900]/40 hover:-translate-y-1 shadow-[0_4px_20px_rgba(0,0,0,0.3)]'
           : 'bg-white border border-slate-200 hover:border-[#FF9900]/70 hover:shadow-[0_12px_30px_-6px_rgba(35,47,62,0.08),0_0_15px_rgba(255,153,0,0.22)] hover:-translate-y-1 shadow-[0_4px_20px_rgba(0,0,0,0.02)]'
       }`}
     >
-
       {isEnded ? (
-        /* ── ENDED: Full-card dark layout ── */
-        <div className="relative flex flex-col h-full">
+        /* ── ENDED: Full-card dark layout with poster background ── */
+        <div className="relative flex flex-col h-full bg-slate-950 min-h-[420px]">
           {/* Banner as full background */}
           <div className="absolute inset-0">
             <img
@@ -393,22 +426,27 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
               decoding="async"
               className="w-full h-full object-cover"
               style={{ objectPosition: imgPosterPosition }}
-              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+              onError={(e) => {
+                const el = e.target as HTMLImageElement;
+                if (!el.src.includes('default-event-poster.png')) {
+                  el.src = '/default-event-poster.png';
+                }
+              }}
             />
-            {/* Heavy dark overlay so text is readable */}
-            <div className="absolute inset-0 bg-black/70" />
+            {/* Dark screen overlay — increased darkness slightly more as requested */}
+            <div className="absolute inset-0 bg-black/82" />
           </div>
 
-          {/* Content overlaid on dark bg */}
+          {/* Content overlaid on dark bg — text opacity very low as requested */}
           <div className="relative z-10 p-5 flex flex-col gap-3 h-full">
 
             {/* Category badge */}
-            <span className="self-start bg-white/20 text-white font-semibold text-[10px] uppercase tracking-wide px-3 py-1 rounded-full border border-white/30">
+            <span className="self-start bg-white/10 text-white/40 font-semibold text-[10px] uppercase tracking-wide px-3 py-1 rounded-full border border-white/15">
               {category}
             </span>
 
             {/* Title */}
-            <h3 className="font-bold text-[22px] line-clamp-2 font-display leading-snug text-white">
+            <h3 className="font-bold text-[20px] line-clamp-2 font-display leading-snug text-white/40">
               {title}
             </h3>
 
@@ -417,51 +455,53 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
               <TruncatedDescription
                 description={short_description}
                 eventId={event_id}
-                className="text-[12px] leading-relaxed text-white/70"
+                className="text-[12px] leading-relaxed text-white/30"
                 linkSizeClass="text-[11px]"
+                isDark={true}
               />
             )}
 
             {/* Date / Time / Venue */}
-            <div className="pt-3 border-t border-white/15 flex flex-col gap-1.5">
+            <div className="pt-3 border-t border-white/10 flex flex-col gap-1.5">
               <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                <span className="flex items-center gap-2 text-[13px] font-medium text-white/85">
-                  <Calendar className="w-4 h-4 shrink-0 text-white/60" />
+                <span className="flex items-center gap-2 text-[12.5px] font-medium text-white/35">
+                  <Calendar className="w-3.5 h-3.5 shrink-0 text-white/25" />
                   <span className="truncate">{formattedDate}</span>
                 </span>
-                <span className="flex items-center gap-2 text-[13px] font-medium text-white/85">
-                  <Clock className="w-4 h-4 shrink-0 text-white/60" />
+                <span className="flex items-center gap-2 text-[12.5px] font-medium text-white/35">
+                  <Clock className="w-3.5 h-3.5 shrink-0 text-white/25" />
                   <span className="truncate">{startTimeStr} · {mode}</span>
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[13px] font-medium text-white/85">
-                <MapPin className="w-4 h-4 shrink-0 text-white/60" />
-                <span className="truncate">{venue}</span>
-              </div>
+              {venue && (
+                <div className="flex items-center gap-2 text-[12.5px] font-medium text-white/35">
+                  <MapPin className="w-3.5 h-3.5 shrink-0 text-white/25" />
+                  <span className="truncate">{venue}</span>
+                </div>
+              )}
             </div>
 
             {/* Footer */}
-            <div className="mt-auto pt-3 border-t border-white/15 flex items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold text-white/80 bg-white/15 px-3 py-1 rounded-full border border-white/25">Event Ended</span>
-              <span className="text-[10px] text-white/65 font-medium">{registered} registered</span>
+            <div className="mt-auto pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <span className="text-[11px] font-semibold text-white/35 bg-white/10 px-3 py-1 rounded-full border border-white/15">Event Ended</span>
+              <span className="text-[10px] text-white/30 font-medium">{registered} registered</span>
             </div>
 
-            <button disabled className="w-full py-2.5 rounded-[6px] bg-white/10 border border-white/20 text-white/60 font-semibold text-[12px] cursor-not-allowed">
+            <button disabled className="w-full py-2.5 rounded-[6px] bg-white/5 border border-white/10 text-white/30 font-semibold text-[12px] cursor-not-allowed">
               Event Closed
             </button>
 
           </div>
 
           {/* Completed stamp */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20 translate-y-10">
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
             <div className={`completed-stamp on-dark ${inView ? 'animate-stamp' : 'opacity-0'}`}>
               Completed
             </div>
           </div>
         </div>
-
       ) : (
-        /* ── ACTIVE: Fullbleed layout matching core/events ── */
+        /* ── ACTIVE: Standard layout ── */
         <>
           {/* Poster (Premium full-bleed cover image) */}
           <div className="h-48 w-full relative bg-slate-900 overflow-hidden rounded-t-[6px]">
@@ -472,7 +512,12 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
               decoding="async"
               className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500 ease-out"
               style={{ objectPosition: imgPosterPosition }}
-              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+              onError={(e) => {
+                const el = e.target as HTMLImageElement;
+                if (!el.src.includes('default-event-poster.png')) {
+                  el.src = '/default-event-poster.png';
+                }
+              }}
             />
           </div>
 
@@ -480,9 +525,11 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
           <div className="p-5 pt-4 flex-1 flex flex-col gap-3 bg-white">
             <div className="flex flex-col gap-3">
               {/* Title */}
-              <h3 className="text-[18px] font-bold text-slate-800 leading-snug tracking-tight hover:text-[#FF9900] transition-colors line-clamp-2" title={title}>
-                {title}
-              </h3>
+              <Link href={`/events/${event_id}`} className="block">
+                <h3 className="text-[18px] font-bold text-slate-800 leading-snug tracking-tight hover:text-[#FF9900] transition-colors line-clamp-2" title={title}>
+                  {title}
+                </h3>
+              </Link>
 
               {/* Badges Row (Live status, Category) */}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -518,7 +565,7 @@ const EventCard = memo(function EventCard({ event }: { event: Event }) {
           </div>
 
           {/* Card Footer Container */}
-          <div className="px-5 py-4 bg-slate-50/60 border-t border-slate-200 flex flex-col gap-3.5 mt-auto rounded-b-[6px]">
+          <div className="px-5 py-4 bg-slate-50/60 border-t border-slate-200 flex flex-col gap-3 mt-auto rounded-b-[6px]">
             {/* Seats remaining */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -564,7 +611,7 @@ const EventListRow = memo(function EventListRow({ event }: { event: Event }) {
   const { event_id, title, category, mode, start_datetime, venue, event_status, max_capacity, registered = 0, banner_url } = event;
   const seatsLeft = Math.max(0, max_capacity - registered);
   const isFull = seatsLeft === 0;
-  const isEnded = event_status === 'Ended';
+  const isEnded = event_status === 'Ended' || isEventCompleted(event);
 
   const rowRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);

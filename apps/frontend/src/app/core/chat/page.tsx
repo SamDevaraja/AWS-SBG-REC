@@ -1,38 +1,64 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
 import GroupChatPanel from "@/components/chat/GroupChatPanel";
 import {
-  MessageSquare, Users, Database, Zap,
-  Search, Clock, CheckCircle2, XCircle, AlertCircle,
-  BookOpen, Trash2, Plus, X, ChevronDown,
-  UserCog, UserPlus, Ban, RefreshCw, SlidersHorizontal,
+  MessageSquare,
+  Users,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  BookOpen,
+  Trash2,
+  Plus,
+  X,
+  RefreshCw,
+  User,
+  Send,
+  ArrowLeft
 } from "lucide-react";
 
-// ─── Design Tokens ────────────────────────────────────────────────────────────
-const T = {
-  bg:        "#F8FAFC",         // Slate-50 main page background
-  surface:   "#FFFFFF",         // Pure white panels
-  surface2:  "#F1F5F9",         // Slate-100 sub-zones
-  surface3:  "#E2E8F0",         // Slate-200 hover states
-  border:    "#E2E8F0",         // Clean border separator
-  borderHov: "#CBD5E1",         // Border hover state
-  accent:    "#FF9900",         // AWS Orange accent
-  accentHov: "#E68A00",         // Orange active
-  accentLow: "rgba(255,153,0,0.08)", // Soft orange highlight background
-  success:   "#16a34a",         // Emerald-600
-  warning:   "#d97706",         // Amber-600
-  danger:    "#dc2626",         // Red-600
-  text:      "#0F172A",         // Slate-900 high contrast readable text
-  muted:     "#64748B",         // Slate-500 secondary labels
-  muted2:    "#475569",         // Slate-600 tertiary labels
-};
+// AWS Brand Logo Component (Standalone Orange Smile)
+const AWSBrandLogo = ({ className }: { className?: string }) => (
+  <svg 
+    viewBox="0 120 503 240" 
+    className={className}
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <g transform="matrix(1.672925,0,0,1.668521,-2.790411,-1.835373)" fill="#FF9900">
+      <path d="M273.5,143.7C240.6,168 192.8,180.9 151.7,180.9C94.1,180.9 42.2,159.6 3,124.2C-0.1,121.4 2.7,117.6 6.4,119.8C48.8,144.4 101.1,159.3 155.2,159.3C191.7,159.3 231.8,151.7 268.7,136.1C274.2,133.6 278.9,139.7 273.5,143.7Z" />
+      <path d="M287.2,128.1C283,122.7 259.4,125.5 248.7,126.8C245.5,127.2 245,124.4 247.9,122.3C266.7,109.1 297.6,112.9 301.2,117.3C304.8,121.8 300.2,152.7 282.6,167.5C279.9,169.8 277.3,168.6 278.5,165.6C282.5,155.7 291.4,133.4 287.2,128.1Z" />
+    </g>
+  </svg>
+);
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface Query {
+  id: string;
+  sessionId: string;
+  message: string;
+  bestSimilarity: number;
+  bestMatchDoc?: string | null;
+  timestamp: string;
+  status: string;
+  adminReply?: string | null;
+}
+
+interface FAQChip {
+  id: string;
+  question: string;
+  answer: string;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const relativeTime = (isoStr: string) => {
   if (!isoStr) return "—";
-  const diff = Date.now() - new Date(isoStr).getTime();
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "—";
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return "Just now";
   const s = Math.floor(diff / 1000);
   if (s < 60) return `${s}s ago`;
   const m = Math.floor(s / 60);
@@ -42,1032 +68,950 @@ const relativeTime = (isoStr: string) => {
   return `${Math.floor(h / 24)}d ago`;
 };
 
-const statusMeta = (s: string) => {
-  if (s === "live" || s === "pending")    return { color: T.warning,  icon: <AlertCircle size={12} />, label: "Live" };
-  if (s === "resolved" || s === "replied") return { color: T.success,  icon: <CheckCircle2 size={12} />, label: "Resolved" };
-  if (s === "dismissed")                   return { color: T.muted,   icon: <XCircle size={12} />, label: "Dismissed" };
-  return { color: T.muted, icon: null, label: s };
-};
-
-const simPct = (v: number | null) => (v != null ? `${Math.round(v * 100)}%` : "—");
-
-// ─── Toast ────────────────────────────────────────────────────────────────────
-interface ToastProps {
-  toast: { type: "success" | "error"; title: string; body?: string } | null;
-  onClose: () => void;
-}
-function Toast({ toast, onClose }: ToastProps) {
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(onClose, 4000);
-    return () => clearTimeout(t);
-  }, [toast, onClose]);
-  if (!toast) return null;
-  const isErr = toast.type === "error";
-  return (
-    <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 1000,
-      background: "#FFFFFF",
-      border: `1px solid ${isErr ? T.danger : T.success}40`,
-      borderRadius: 12, padding: "14px 18px",
-      display: "flex", alignItems: "flex-start", gap: 12,
-      maxWidth: 360, boxShadow: "0 10px 30px rgba(15,23,42,0.08)",
-      animation: "slideUp .3s ease",
-    }}>
-      <span style={{ color: isErr ? T.danger : T.success, marginTop: 1 }}>
-        {isErr ? <XCircle size={16} /> : <CheckCircle2 size={16} />}
-      </span>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 12, color: T.text, fontWeight: 700 }}>{toast.title}</div>
-        {toast.body && <div style={{ fontSize: 11, color: T.muted2, marginTop: 3, lineHeight: 1.5 }}>{toast.body}</div>}
-      </div>
-      <button onClick={onClose} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", padding: 0 }}>
-        <X size={14} />
-      </button>
-    </div>
-  );
-}
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface Query {
-  id: string; sessionId: string; message: string;
-  bestSimilarity: number; bestMatchDoc?: string | null;
-  timestamp: string; status: string;
-  adminReply?: string | null;
-}
-
-// ─── Query Row ────────────────────────────────────────────────────────────────
-const QueryRow = ({ q, isSelected, onSelect }: { q: Query; isSelected: boolean; onSelect: (q: Query) => void }) => {
-  const { color, icon, label } = statusMeta(q.status);
-  return (
-    <div
-      onClick={() => onSelect(q)}
-      style={{
-        cursor: "pointer",
-        background: isSelected ? `${T.accent}0d` : "transparent",
-        borderBottom: `1px solid ${T.border}`,
-        padding: "0 32px",
-        height: "48px",
-        display: "grid",
-        gridTemplateColumns: "48px 1fr 64px 64px 90px",
-        alignItems: "center",
-        gap: 12,
-        transition: "background .15s",
-        borderLeft: isSelected ? `4px solid ${T.accent}` : "4px solid transparent",
-      }}
-      onMouseEnter={e => { if (!isSelected) (e.currentTarget as HTMLDivElement).style.background = T.surface2; }}
-      onMouseLeave={e => { if (!isSelected) (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
-    >
-      <span style={{ fontSize: 10, color: T.muted, fontFamily: "monospace" }}>#{q.id.slice(-4)}</span>
-      <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: T.text, fontWeight: 500 }} title={q.message}>
-        {q.message}
-      </div>
-      <span style={{ padding: "2px 7px", borderRadius: 99, background: `${T.accent}12`, border: `1px solid ${T.accent}25`, color: T.accent, fontSize: 10, fontWeight: 700, textAlign: "center" }}>
-        {simPct(q.bestSimilarity)}
-      </span>
-      <span style={{ fontSize: 10, color: T.muted, whiteSpace: "nowrap" }}>{relativeTime(q.timestamp)}</span>
-      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, padding: "3px 8px", borderRadius: 99, background: `${color}12`, border: `1px solid ${color}20`, color, fontSize: 10, fontWeight: 700 }}>
-        {icon} {label}
-      </span>
-    </div>
-  );
-};
-
-// ─── FAQ Chips Manager ────────────────────────────────────────────────────────
-interface FAQChip { id: string; question: string; answer: string; }
-
-function FAQChipsManager({ showToast }: { showToast: (t: any) => void }) {
-  const [chips, setChips] = useState<FAQChip[]>([]);
-  const [newQuestion, setNewQuestion] = useState("");
-  const [newAnswer, setNewAnswer] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [expandedChips, setExpandedChips] = useState<Record<string, boolean>>({});
-
-  const fetchChips = useCallback(async () => {
-    try {
-      const res = await fetch("/api/faq-chips");
-      const data = await res.json();
-      setChips(data.data?.chips ?? data.chips ?? []);
-    } catch { showToast({ type: "error", title: "Failed to load FAQ chips." }); }
-    finally { setLoading(false); }
-  }, [showToast]);
-
-  useEffect(() => { fetchChips(); }, [fetchChips]);
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newQuestion.trim() || !newAnswer.trim()) return;
-    setAdding(true);
-    try {
-      const res = await fetch("/api/admin/faq-chips", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: newQuestion.trim(), answer: newAnswer.trim() }),
-      });
-      if (!res.ok) throw new Error();
-      await fetchChips();
-      setNewQuestion(""); setNewAnswer("");
-      showToast({ type: "success", title: "FAQ Chip Added" });
-    } catch { showToast({ type: "error", title: "Failed to add FAQ chip" }); }
-    finally { setAdding(false); }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Delete this FAQ chip?")) return;
-    try {
-      const res = await fetch(`/api/admin/faq-chips/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      setChips(prev => prev.filter(c => c.id !== id));
-      showToast({ type: "success", title: "FAQ Chip Deleted" });
-    } catch { showToast({ type: "error", title: "Delete failed" }); }
-  };
-
-  return (
-    <div style={{ display: "flex", gap: "24px", width: "100%", height: "100%", alignItems: "stretch", minHeight: 0 }}>
-      {/* FAQ list */}
-      <div style={{ flex: "1 1 60%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-        <div style={{ padding: "16px 32px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", background: T.surface2 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <BookOpen size={14} color={T.accent} />
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.text }}>FAQ Knowledge Chips</div>
-              <div style={{ fontSize: 10, color: T.muted }}>Automated response triggers</div>
-            </div>
-          </div>
-          <span style={{ fontSize: 10, padding: "3px 8px", background: T.accentLow, color: T.accent, borderRadius: 99, fontWeight: 700 }}>{chips.length} chips</span>
-        </div>
-        <div style={{ padding: "8px 32px", overflowY: "auto", flex: 1 }}>
-          {loading ? (
-            <div style={{ padding: 32, textAlign: "center", fontSize: 12, color: T.muted }}>Loading FAQ chips…</div>
-          ) : chips.length === 0 ? (
-            <div style={{ padding: 32, textAlign: "center", fontSize: 12, color: T.muted }}>No FAQ chips yet.</div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0" }}>
-              {chips.map(chip => {
-                const isExpanded = !!expandedChips[chip.id];
-                return (
-                  <div key={chip.id} onClick={() => setExpandedChips(p => ({ ...p, [chip.id]: !p[chip.id] }))}
-                    style={{ borderRadius: 8, background: T.surface2, border: `1px solid ${T.border}`, padding: "12px 14px", cursor: "pointer", transition: "border-color .15s" }}
-                    onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = T.borderHov}
-                    onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = T.border}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div style={{ fontSize: 12, color: T.text, fontWeight: 600, flex: 1 }}>{chip.question}</div>
-                      <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
-                        <ChevronDown size={14} color={T.muted} style={{ transition: "transform .2s", transform: isExpanded ? "rotate(180deg)" : "none" }} />
-                        <button onClick={e => { e.stopPropagation(); handleDelete(chip.id); }}
-                          style={{ background: "none", border: "none", cursor: "pointer", color: T.muted, padding: 0, display: "flex", alignItems: "center" }}
-                          onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.color = T.danger}
-                          onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.color = T.muted}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                    {isExpanded && (
-                      <div style={{ fontSize: 11, color: T.muted2, marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${T.border}`, lineHeight: 1.6 }}>
-                        {chip.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Add form */}
-      <div style={{ flex: "1 1 40%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "28px 32px", display: "flex", flexDirection: "column", gap: 24, overflowY: "auto" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Plus size={16} color={T.accent} />
-            <span style={{ fontSize: 14, fontWeight: 800, color: T.text, letterSpacing: "-0.01em" }}>Add FAQ Chip</span>
-          </div>
-          <span style={{ fontSize: 11, color: T.muted }}>Add a quick reply trigger to the knowledge base.</span>
-        </div>
-        <form onSubmit={handleAdd} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Question</label>
-            <input 
-              type="text" 
-              value={newQuestion} 
-              onChange={e => setNewQuestion(e.target.value)} 
-              placeholder="e.g. What is AWS Certified Cloud Practitioner?"
-              className="faq-input"
-            />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>Answer</label>
-            <textarea 
-              value={newAnswer} 
-              onChange={e => setNewAnswer(e.target.value)} 
-              placeholder="Provide the official response..." 
-              rows={5}
-              className="faq-textarea"
-            />
-          </div>
-          <button 
-            type="submit" 
-            disabled={adding || !newQuestion.trim() || !newAnswer.trim()}
-            className="faq-submit-btn"
-          >
-            <Plus size={14} /> {adding ? "Adding Chip…" : "Add FAQ Chip"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-// ─── Avatar ───────────────────────────────────────────────────────────────────
-function Avatar({ initials, color, photo, size = 36 }: { initials: string; color?: string; photo?: string | null; size?: number }) {
-  const src = typeof photo === "object" && photo !== null ? (photo as any).photo : photo;
-  const isValid = src && typeof src === "string" && src.trim() !== "" && !["null","undefined","[object Object]"].includes(src);
-  if (isValid) return <img src={src} alt={initials} style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />;
-  return (
-    <div style={{ width: size, height: size, borderRadius: "50%", background: color || T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: Math.floor(size * 0.36), color: "#fff", flexShrink: 0 }}>
-      {initials}
-    </div>
-  );
-}
-
-// ─── CMS Panel ────────────────────────────────────────────────────────────────
-function CMSPanel({ query, onSaved, onDismissed, showToast, user }: { query: Query | null; onSaved: (id: string) => void; onDismissed: (id: string) => void; showToast: (t: any) => void; user: any }) {
-  const [answer, setAnswer] = useState("");
-  const [saving, setSaving] = useState("");
-  const [saveResult, setSaveResult] = useState<{ doc_id: string; total: number } | null>(null);
-
-  useEffect(() => {
-    setAnswer(query?.adminReply || "");
-    setSaveResult(null);
-  }, [query]);
-
-  const handleSave = async () => {
-    if (!query || !answer.trim()) { showToast({ type: "error", title: "Answer cannot be empty." }); return; }
-    setSaving("saving");
-    try {
-      const res = await fetch(`/api/admin/reply-live/${query.id}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answer: answer.trim(), adminName: user?.fullName || "Core Team" }),
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      setSaveResult({ doc_id: data.doc_id, total: data.chroma_total_docs });
-      showToast({ type: "success", title: "Saved to Knowledge Base!", body: "Future similar queries will be auto-answered." });
-      onSaved(query.id);
-    } catch { showToast({ type: "error", title: "Save failed." }); }
-    finally { setSaving(""); }
-  };
-
-  const handleDismiss = async () => {
-    if (!query) return;
-    setSaving("dismissing");
-    try {
-      const res = await fetch(`/api/admin/query/${query.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      showToast({ type: "success", title: "Query dismissed." });
-      onDismissed(query.id);
-    } catch { showToast({ type: "error", title: "Dismiss failed." }); }
-    finally { setSaving(""); }
-  };
-
-  if (!query) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: T.surface, padding: "80px 40px", color: T.muted, flex: 1 }}>
-        <MessageSquare size={40} color={T.muted} strokeWidth={1.2} style={{ opacity: 0.5 }} />
-        <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>No query selected</div>
-        <div style={{ fontSize: 12, textAlign: "center", maxWidth: 220, lineHeight: 1.6, color: T.muted }}>
-          Select a query from the left queue to review, respond, and save to knowledge base.
-        </div>
-      </div>
-    );
-  }
-
-  const { color: stColor, label: stLabel } = statusMeta(query.status);
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24, background: T.surface, padding: "28px 32px", flex: 1, minHeight: 0 }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 28, height: 28, borderRadius: 8, background: T.accentLow, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <SlidersHorizontal size={14} color={T.accent} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: 13, fontWeight: 800, color: T.text, letterSpacing: "-0.01em" }}>CMS Editor</span>
-            <span style={{ fontSize: 9, color: T.muted, fontFamily: "monospace" }}>#{query.id.slice(-8)}</span>
-          </div>
-        </div>
-        <span style={{
-          padding: "3px 10px",
-          borderRadius: 99,
-          background: `${stColor}10`,
-          color: stColor,
-          fontSize: 10,
-          fontWeight: 800,
-          textTransform: "uppercase",
-          letterSpacing: "0.04em",
-          border: `1px solid ${stColor}20`,
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4
-        }}>
-          <span style={{ width: 5, height: 5, borderRadius: "50%", background: stColor }} />
-          {stLabel}
-        </span>
-      </div>
-
-      {/* Question card */}
-      <div style={{ background: "#F8FAFC", borderRadius: 10, border: `1px solid ${T.border}`, borderLeft: `4px solid ${T.accent}`, padding: "16px 20px" }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: T.muted, letterSpacing: "0.08em", marginBottom: 8, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
-          <MessageSquare size={12} /> User Question
-        </div>
-        <div style={{ fontSize: 13.5, color: T.text, lineHeight: 1.6, fontWeight: 500 }}>{query.message}</div>
-      </div>
-
-      {query.bestMatchDoc && (
-        <details className="kb-match-details" style={{ background: "#FFFFFF", borderRadius: 10, border: `1px solid ${T.border}`, padding: "12px 16px", cursor: "pointer", transition: "all 0.2s ease" }}>
-          <summary style={{ fontSize: "12px", color: T.text, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between", outline: "none", listStyle: "none" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Database size={13} color={T.accent} />
-              <span>Closest KB Match (Auto-Reply Source)</span>
-            </div>
-            <ChevronDown size={14} color={T.muted} className="kb-match-chevron" style={{ transition: "transform .2s" }} />
-          </summary>
-          <div style={{ marginTop: 12, fontSize: 12, color: T.muted2, lineHeight: 1.6, borderTop: `1px dashed ${T.border}`, paddingTop: 10, maxHeight: 150, overflowY: "auto", fontFamily: "inherit" }}>
-            {query.bestMatchDoc}
-          </div>
-        </details>
-      )}
-
-      <div style={{ height: 1, background: T.border, margin: "4px 0" }} />
-
-      {saveResult ? (
-        <div style={{ background: `${T.success}12`, border: `1px solid ${T.success}25`, borderRadius: 10, padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
-          <CheckCircle2 size={20} color={T.success} />
-          <div>
-            <div style={{ fontSize: 13, color: T.success, fontWeight: 700 }}>Saved to ChromaDB</div>
-            <div style={{ fontSize: 11, color: T.muted2, marginTop: 2 }}>Future similar queries will be auto-answered automatically.</div>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <textarea
-            value={answer} onChange={e => setAnswer(e.target.value)}
-            placeholder="Write the correct answer to save to the knowledge base…"
-            rows={6} disabled={saving !== ""}
-            className="faq-textarea"
-          />
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-            {query.status === "live" && (
-              <button 
-                onClick={handleDismiss} 
-                disabled={saving !== ""}
-                className="btn-danger-outline"
-              >
-                <XCircle size={13} /> {saving === "dismissing" ? "Dismissing…" : "Dismiss"}
-              </button>
-            )}
-            <button 
-              onClick={handleSave} 
-              disabled={saving !== "" || !answer.trim()}
-              className="btn-primary"
-            >
-              <Database size={13} /> {saving === "saving" ? "Saving…" : "Save to KB"}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Member Types ─────────────────────────────────────────────────────────────
-interface Member { id: string; name: string; email: string; role: string; avatar?: { photo?: string | null; initials: string; color: string } | null; banned: boolean; }
-interface BanLogItem { id: string; userId: string; userName: string; userEmail: string; bannedBy: string; banReason: string; bannedAt: string; }
-
-// ─── Manage Users Panel ───────────────────────────────────────────────────────
-function ManageUsersPanel({ showToast }: { showToast: (t: any) => void }) {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [role, setRole] = useState("crew");
-  const [creating, setCreating] = useState(false);
-  const [banLog, setBanLog] = useState<BanLogItem[]>([]);
-  const [loadingLog, setLoadingLog] = useState(false);
-  const [activeSubTab, setActiveSubTab] = useState<"members" | "log">("members");
-
-  const fetchMembers = async () => {
-    try {
-      const res = await fetch("/api/auth");
-      const data = await res.json();
-      setMembers(data.data?.users ?? data.users ?? []);
-    } catch { showToast({ type: "error", title: "Failed to load members list" }); }
-    finally { setLoading(false); }
-  };
-
-  const fetchBanLog = async () => {
-    setLoadingLog(true);
-    try {
-      const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "getBanLog" }) });
-      const data = await res.json();
-      setBanLog(data.data?.banLog ?? data.banLog ?? []);
-    } catch { console.error("Failed to load ban log"); }
-    finally { setLoadingLog(false); }
-  };
-
-  useEffect(() => { fetchMembers(); fetchBanLog(); }, []);
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !email || !password || !role) { showToast({ type: "error", title: "All fields are required" }); return; }
-    setCreating(true);
-    try {
-      const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "register", name, email, password, role }) });
-      const data = await res.json();
-      if (!res.ok) { showToast({ type: "error", title: "Registration failed", body: data.error }); return; }
-      showToast({ type: "success", title: "Account created!" });
-      setName(""); setEmail(""); setPassword(""); setRole("crew");
-      fetchMembers();
-    } catch { showToast({ type: "error", title: "Network error" }); }
-    finally { setCreating(false); }
-  };
-
-  const handleBan = async (id: string, name: string) => {
-    if (!window.confirm(`Deactivate ${name}?`)) return;
-    try {
-      const res = await fetch(`/api/auth?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      showToast({ type: "success", title: `${name} deactivated.` });
-      fetchMembers(); fetchBanLog();
-    } catch { showToast({ type: "error", title: "Failed to deactivate" }); }
-  };
-
-  const handleUnban = async (id: string, name: string) => {
-    try {
-      const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "unban", userId: id }) });
-      if (!res.ok) throw new Error();
-      showToast({ type: "success", title: `${name} activated!` });
-      fetchMembers(); fetchBanLog();
-    } catch { showToast({ type: "error", title: "Failed to activate" }); }
-  };
-
-  const inputStyle: React.CSSProperties = {
-    width: "100%", background: "#FFFFFF", border: `1px solid ${T.border}`, borderRadius: 8,
-    padding: "10px 14px", color: T.text, fontSize: 13, outline: "none", boxSizing: "border-box", fontFamily: "inherit",
-    transition: "border-color .2s",
-  };
-
-  return (
-    <div style={{ display: "flex", gap: "24px", width: "100%", height: "100%", alignItems: "stretch", minHeight: 0 }}>
-      {/* Members list */}
-      <div style={{ flex: "1 1 60%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-        <div style={{ padding: "16px 32px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", background: T.surface2 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Users size={14} color={T.accent} />
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Members Directory</div>
-              <div style={{ fontSize: 10, color: T.muted }}>Core & Crew administrative accounts</div>
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 3, background: T.surface3, padding: 3, borderRadius: 99 }}>
-            {(["members", "log"] as const).map(k => (
-              <button key={k} onClick={() => setActiveSubTab(k)}
-                style={{ border: "none", background: activeSubTab === k ? "#FFFFFF" : "transparent", cursor: "pointer", fontSize: 10, fontWeight: 700, padding: "6px 14px", borderRadius: 99, color: activeSubTab === k ? T.text : T.muted, transition: "all .2s", boxShadow: activeSubTab === k ? "0 2px 5px rgba(0,0,0,0.05)" : "none" }}>
-                {k === "members" ? "Active" : "Inactive"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ padding: "8px 32px", overflowY: "auto", flex: 1 }}>
-          {loading ? (
-            <div style={{ padding: 32, textAlign: "center", fontSize: 12, color: T.muted }}>Loading users…</div>
-          ) : activeSubTab === "members" ? (
-            members.filter(m => !m.banned).length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", fontSize: 12, color: T.muted }}>No active members.</div>
-            ) : (
-              members.filter(m => !m.banned).map(m => (
-                <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderBottom: `1px solid ${T.border}` }}>
-                  <Avatar initials={m.avatar?.initials || m.name.slice(0, 2).toUpperCase()} color={m.avatar?.color || T.accent} photo={m.avatar?.photo} size={36} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
-                    <div style={{ fontSize: 11, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.email}</div>
-                  </div>
-                  <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 99, background: m.role === "core" ? T.accentLow : `${T.muted}15`, color: m.role === "core" ? T.accent : T.muted2, textTransform: "uppercase" }}>{m.role}</span>
-                  <button onClick={() => handleBan(m.id, m.name)} style={{ background: "none", border: `1px solid ${T.danger}30`, borderRadius: 6, color: T.danger, fontSize: 11, cursor: "pointer", fontWeight: 700, padding: "5px 10px", display: "flex", alignItems: "center", gap: 4, transition: "background .15s" }}
-                    onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = `${T.danger}0d`}
-                    onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = "transparent"}
-                  >
-                    <Ban size={10} /> Deactivate
-                  </button>
-                </div>
-              ))
-            )
-          ) : (
-            banLog.length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", fontSize: 12, color: T.muted }}>No deactivated members.</div>
-            ) : (
-              banLog.map(m => (
-                <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderBottom: `1px solid ${T.border}` }}>
-                  <div style={{ width: 36, height: 36, borderRadius: "50%", background: T.surface2, display: "flex", alignItems: "center", justifyContent: "center", color: T.muted, fontWeight: 700, fontSize: 13 }}>{m.userName.slice(0, 2).toUpperCase()}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: T.muted }}>{m.userName}</div>
-                    <div style={{ fontSize: 11, color: T.muted }}>{m.userEmail}</div>
-                  </div>
-                  <button onClick={() => handleUnban(m.userId, m.userName)} style={{ background: "none", border: `1px solid ${T.success}30`, borderRadius: 6, color: T.success, fontSize: 11, cursor: "pointer", fontWeight: 700, padding: "5px 10px", display: "flex", alignItems: "center", gap: 4, transition: "background .15s" }}
-                    onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = `${T.success}0d`}
-                    onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = "transparent"}
-                  >
-                    <CheckCircle2 size={10} /> Activate
-                  </button>
-                </div>
-              ))
-            )
-          )}
-        </div>
-      </div>
-
-      {/* Register form */}
-      <div style={{ flex: "1 1 40%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "24px 32px", display: "flex", flexDirection: "column", gap: 20, overflowY: "auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <UserPlus size={16} color={T.accent} />
-          <span style={{ fontSize: 14, fontWeight: 700, color: T.text }}>Register New Account</span>
-        </div>
-        <form onSubmit={handleRegister} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted2, textTransform: "uppercase", letterSpacing: "0.05em" }}>Full Name</label>
-            <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Jane Doe" style={inputStyle}
-              onFocus={e => { e.target.style.borderColor = T.accent; }}
-              onBlur={e => { e.target.style.borderColor = T.border; }} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted2, textTransform: "uppercase", letterSpacing: "0.05em" }}>Email Address</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="e.g. jane@awsclub.dev" style={inputStyle}
-              onFocus={e => { e.target.style.borderColor = T.accent; }}
-              onBlur={e => { e.target.style.borderColor = T.border; }} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted2, textTransform: "uppercase", letterSpacing: "0.05em" }}>Password</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" style={inputStyle}
-              onFocus={e => { e.target.style.borderColor = T.accent; }}
-              onBlur={e => { e.target.style.borderColor = T.border; }} />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: T.muted2, textTransform: "uppercase", letterSpacing: "0.05em" }}>Privilege Level</label>
-            <select value={role} onChange={e => setRole(e.target.value)} style={inputStyle}
-              onFocus={e => { e.target.style.borderColor = T.accent; }}
-              onBlur={e => { e.target.style.borderColor = T.border; }}>
-              <option value="crew">Crew</option>
-              <option value="core">Core Admin</option>
-            </select>
-          </div>
-          <button type="submit" disabled={creating}
-            style={{ background: T.accent, border: "none", padding: "12px", color: "#fff", fontWeight: 700, borderRadius: 8, fontSize: 13, cursor: creating ? "not-allowed" : "pointer", opacity: creating ? 0.7 : 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "background .15s", marginTop: 8 }}
-            onMouseEnter={e => { if (!creating) (e.currentTarget as HTMLButtonElement).style.background = T.accentHov; }}
-            onMouseLeave={e => { if (!creating) (e.currentTarget as HTMLButtonElement).style.background = T.accent; }}
-          >
-            <UserPlus size={14} /> {creating ? "Creating Account…" : "Create Account"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Export ──────────────────────────────────────────────────────────────
 export default function CoreChatPage() {
   const router = useRouter();
+  const replyBoxRef = useRef<HTMLDivElement>(null);
+
   const [authorized, setAuthorized] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeView, setActiveView] = useState<"queries" | "kb" | "crew_chats" | "manage_users">("queries");
+  const [activeTab, setActiveTab] = useState<"queries" | "kb" | "crew">("queries");
+
+  // Data states
   const [queries, setQueries] = useState<Query[]>([]);
-  const [stats, setStats] = useState<{ live: number; pending: number; resolved: number; dismissed: number; kb_docs: number }>();
-  const [selectedQuery, setSelectedQuery] = useState<Query | null>(null);
-  const [search, setSearch] = useState("");
-  const [filterTab, setFilterTab] = useState<"all" | "live" | "resolved" | "dismissed">("live");
+  const [chips, setChips] = useState<FAQChip[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ type: "success" | "error"; title: string; body?: string } | null>(null);
+  const [chipsLoading, setChipsLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "live" | "resolved" | "dismissed">("all");
+  const [selectedQuery, setSelectedQuery] = useState<Query | null>(null);
+
+  // Response Editor states
+  const [replyText, setReplyText] = useState("");
+  const [submittingReply, setSubmittingReply] = useState(false);
+
+  // FAQ Modal / Form states
+  const [isAddFaqOpen, setIsAddFaqOpen] = useState(false);
+  const [faqQuestion, setFaqQuestion] = useState("");
+  const [faqAnswer, setFaqAnswer] = useState("");
+  const [savingFaq, setSavingFaq] = useState(false);
+  const [faqSearch, setFaqSearch] = useState("");
+
+  // User & Toast
   const [user, setUser] = useState<any>(null);
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
-  const showToast = useCallback((t: any) => setToast(t), []);
-  const hideToast = useCallback(() => setToast(null), []);
+  const showToast = (message: string, type: "success" | "error" = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
 
-  const fetchData = useCallback(async () => {
-    try {
-      const [qRes, sRes] = await Promise.all([fetch("/api/admin/unhandled"), fetch("/api/admin/stats")]);
-      if (!qRes.ok || !sRes.ok) throw new Error();
-      const qData = await qRes.json(); const sData = await sRes.json();
-      const queriesList = qData.data?.queries ?? qData.queries ?? [];
-      const statsObj = sData.data ?? sData;
-      setQueries(queriesList.map((q: any) => ({
-        id: q.id, sessionId: q.sessionId || q.session_id, message: q.message,
-        bestSimilarity: q.bestSimilarity || q.best_similarity || 0,
-        bestMatchDoc: q.bestMatchDoc || q.best_match_doc || null,
-        timestamp: q.timestamp, status: q.status,
-        adminReply: q.adminReply || q.admin_reply || null,
-      })));
-      setStats(statsObj);
-    } catch { showToast({ type: "error", title: "Failed to load data" }); }
-    finally { setLoading(false); }
-  }, [showToast]);
-
-  useEffect(() => {
-    if (!authorized) return;
-    fetchData();
-    const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
-  }, [fetchData, authorized]);
-
+  // Auth Validation
   useEffect(() => {
     try {
       const raw = localStorage.getItem("aws_sgb_rec_user");
       if (raw) {
-        const parsed = JSON.parse(raw); setUser(parsed);
+        const parsed = JSON.parse(raw);
+        setUser(parsed);
         const role = (parsed?.role ?? "").toLowerCase().trim();
-        if (role === "core") { setAuthorized(true); setCheckingAuth(false); }
-        else if (parsed.id) {
+        if (role === "core") {
+          setAuthorized(true);
+          setCheckingAuth(false);
+        } else if (parsed.id) {
           fetch(`/api/auth/permissions/check?userId=${parsed.id}&permission=scan_ticket`)
-            .then(r => r.json()).then(d => { if (d.success && d.hasPermission) setAuthorized(true); else router.replace("/crew/dashboard"); setCheckingAuth(false); })
-            .catch(() => { router.replace("/crew/dashboard"); setCheckingAuth(false); });
-        } else { router.replace("/login"); setCheckingAuth(false); }
-      } else { router.replace("/login"); setCheckingAuth(false); }
+            .then(r => r.json())
+            .then(d => {
+              const hasPerm = d.hasPermission || d.data?.hasPermission || (d.permissions && d.permissions.includes("scan_ticket"));
+              if (hasPerm) setAuthorized(true);
+              else router.replace("/crew/dashboard");
+              setCheckingAuth(false);
+            })
+            .catch(() => {
+              router.replace("/crew/dashboard");
+              setCheckingAuth(false);
+            });
+        } else {
+          router.replace("/login");
+          setCheckingAuth(false);
+        }
+      } else {
+        router.replace("/login");
+        setCheckingAuth(false);
+      }
     } catch {
       setUser({ id: "dev_core", fullName: "Core Administrator", role: "core", email: "admin@awsclub.dev" });
-      setAuthorized(true); setCheckingAuth(false);
+      setAuthorized(true);
+      setCheckingAuth(false);
     }
   }, [router]);
 
-  const handleSaved = useCallback(() => { fetchData(); setSelectedQuery(null); }, [fetchData]);
-  const handleDismissed = useCallback(() => { fetchData(); setSelectedQuery(null); }, [fetchData]);
+  // Load Queries
+  const fetchQueries = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/unhandled");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const list = data.data?.queries ?? data.queries ?? [];
+      setQueries(list.map((q: any) => ({
+        id: q.id,
+        sessionId: q.sessionId || q.session_id,
+        message: q.message,
+        bestSimilarity: q.bestSimilarity || q.best_similarity || 0,
+        bestMatchDoc: q.bestMatchDoc || q.best_match_doc || null,
+        timestamp: q.timestamp,
+        status: q.status,
+        adminReply: q.adminReply || q.admin_reply || null,
+      })));
+    } catch {
+      showToast("Failed to refresh questions", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const visible = queries.filter(q => {
-    const matchTab = filterTab === "all" || (filterTab === "live" && (q.status === "live" || q.status === "pending")) || (filterTab === "resolved" && (q.status === "resolved" || q.status === "replied")) || q.status === filterTab;
-    const matchSearch = !search || q.message.toLowerCase().includes(search.toLowerCase());
-    return matchTab && matchSearch;
-  });
+  // Load FAQ Chips
+  const fetchChips = useCallback(async () => {
+    try {
+      setChipsLoading(true);
+      const res = await fetch("/api/faq-chips");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setChips(data.data?.chips ?? data.chips ?? []);
+    } catch {
+      showToast("Failed to load FAQ answers", "error");
+    } finally {
+      setChipsLoading(false);
+    }
+  }, []);
 
-  const TABS = [
-    { key: "live",      label: "Live",      color: T.warning, icon: <AlertCircle size={12} /> },
-    { key: "resolved",  label: "Resolved",  color: T.success, icon: <CheckCircle2 size={12} /> },
-    { key: "dismissed", label: "Dismissed", color: T.muted,   icon: <XCircle size={12} /> },
-    { key: "all",       label: "All",       color: T.accent,  icon: <Database size={12} /> },
-  ] as const;
+  useEffect(() => {
+    if (!authorized) return;
+    fetchQueries();
+    fetchChips();
+    const interval = setInterval(fetchQueries, 8000);
+    return () => clearInterval(interval);
+  }, [authorized, fetchQueries, fetchChips]);
 
-  // ── Auth checking ──
+  // Populate reply text on selection & smooth scroll on mobile
+  useEffect(() => {
+    if (selectedQuery) {
+      setReplyText(selectedQuery.adminReply || "");
+      setTimeout(() => {
+        replyBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 100);
+    }
+  }, [selectedQuery]);
+
+  // Submit reply
+  const handleSendReply = async () => {
+    if (!selectedQuery || !replyText.trim()) return;
+    setSubmittingReply(true);
+    try {
+      const res = await fetch(`/api/admin/reply-live/${selectedQuery.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answer: replyText.trim(),
+          adminName: user?.fullName || user?.name || "Core Team",
+        }),
+      });
+      if (!res.ok) throw new Error();
+      showToast("Reply sent successfully");
+      await fetchQueries();
+      setSelectedQuery(null);
+      setReplyText("");
+    } catch {
+      showToast("Failed to send reply", "error");
+    } finally {
+      setSubmittingReply(false);
+    }
+  };
+
+  // Dismiss Query
+  const handleDismissQuery = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/query/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      showToast("Question dismissed");
+      await fetchQueries();
+      if (selectedQuery?.id === id) {
+        setSelectedQuery(null);
+        setReplyText("");
+      }
+    } catch {
+      showToast("Failed to dismiss question", "error");
+    }
+  };
+
+  // Create FAQ Chip
+  const handleCreateFaq = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!faqQuestion.trim() || !faqAnswer.trim()) return;
+    setSavingFaq(true);
+    try {
+      const res = await fetch("/api/admin/faq-chips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: faqQuestion.trim(),
+          answer: faqAnswer.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error();
+      showToast("New answer added successfully");
+      await fetchChips();
+      setFaqQuestion("");
+      setFaqAnswer("");
+      setIsAddFaqOpen(false);
+    } catch {
+      showToast("Failed to add answer", "error");
+    } finally {
+      setSavingFaq(false);
+    }
+  };
+
+  // Delete FAQ Chip
+  const handleDeleteFaq = async (id: string) => {
+    if (!window.confirm("Delete this answer?")) return;
+    try {
+      const res = await fetch(`/api/admin/faq-chips/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      showToast("Answer deleted");
+      setChips(prev => prev.filter(c => c.id !== id));
+    } catch {
+      showToast("Failed to delete answer", "error");
+    }
+  };
+
+  // Filtered queries
+  const filteredQueries = useMemo(() => {
+    return queries.filter(q => {
+      const matchesSearch =
+        !search ||
+        q.message.toLowerCase().includes(search.toLowerCase()) ||
+        q.id.toLowerCase().includes(search.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "live" && (q.status === "live" || q.status === "pending")) ||
+        (statusFilter === "resolved" && (q.status === "resolved" || q.status === "replied")) ||
+        q.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [queries, search, statusFilter]);
+
+  // Counts
+  const counts = useMemo(() => ({
+    all: queries.length,
+    live: queries.filter(q => q.status === "live" || q.status === "pending").length,
+    resolved: queries.filter(q => q.status === "resolved" || q.status === "replied").length,
+    dismissed: queries.filter(q => q.status === "dismissed").length,
+  }), [queries]);
+
+  // Filtered FAQ chips
+  const filteredChips = useMemo(() => {
+    return chips.filter(c =>
+      !faqSearch ||
+      c.question.toLowerCase().includes(faqSearch.toLowerCase()) ||
+      c.answer.toLowerCase().includes(faqSearch.toLowerCase())
+    );
+  }, [chips, faqSearch]);
+
   if (checkingAuth) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", gap: 14, background: T.bg }}>
-        <div style={{ width: 28, height: 28, borderRadius: "50%", border: `2.5px solid ${T.accent}`, borderTopColor: "transparent", animation: "spin 1s linear infinite" }} />
-        <span style={{ fontSize: 11, color: T.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>Verifying credentials…</span>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <div 
+        className="min-h-screen pb-20 antialiased"
+        style={{
+          backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+          backgroundRepeat: 'repeat',
+          backgroundSize: '450px auto',
+        }}
+      >
+        <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 pt-24">
+          <div className="w-8 h-8 rounded-full border-2 border-[#FF9900] border-t-transparent animate-spin" />
+          <span className="text-xs text-slate-500 font-semibold">Loading...</span>
+        </div>
       </div>
     );
   }
+
   if (!authorized) return null;
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", color: T.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", boxSizing: "border-box", overflow: "hidden", background: T.bg }}>
-      <style>{`
-        @keyframes slideUp { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        ::-webkit-scrollbar { width: 4px; height: 4px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 99px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.16); }
+  // ─── FULL-BLEED TEAM CHAT VIEW (Identical to /crew/chat with dedicated Back button) ───
+  if (activeTab === "crew") {
+    return (
+      <div className="h-full w-full flex flex-col bg-white overflow-hidden select-none antialiased">
+        {/* End-to-End Header bar with Back Button & Room Info */}
+        <div className="flex items-center justify-between px-3 sm:px-6 py-3 border-b border-slate-200 bg-white select-none shrink-0 z-10">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Back Button */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("queries")}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 transition-colors cursor-pointer border border-slate-200 shrink-0"
+              title="Back to Questions"
+            >
+              <ArrowLeft size={14} />
+              <span className="hidden xs:inline">Back</span>
+            </button>
 
-        .faq-input {
-          width: 100%;
-          background: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 11px 15px;
-          color: #0F172A;
-          font-size: 13px;
-          outline: none;
-          box-sizing: border-box;
-          font-family: inherit;
-          transition: all 0.2s ease-in-out;
-          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-        }
-        .faq-input:hover {
-          border-color: #CBD5E1;
-        }
-        .faq-input:focus {
-          border-color: #FF9900;
-          box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.12), 0 1px 2px rgba(15, 23, 42, 0.05);
-        }
-        .faq-textarea {
-          width: 100%;
-          background: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 12px 15px;
-          color: #0F172A;
-          font-size: 13px;
-          outline: none;
-          box-sizing: border-box;
-          font-family: inherit;
-          transition: all 0.2s ease-in-out;
-          min-height: 120px;
-          resize: vertical;
-          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-        }
-        .faq-textarea:hover {
-          border-color: #CBD5E1;
-        }
-        .faq-textarea:focus {
-          border-color: #FF9900;
-          box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.12), 0 1px 2px rgba(15, 23, 42, 0.05);
-        }
-        .faq-submit-btn {
-          background: linear-gradient(135deg, #FF9900 0%, #FF8800 100%);
-          border: none;
-          padding: 12px;
-          color: #fff;
-          font-weight: 700;
-          border-radius: 10px;
-          font-size: 13px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          transition: all 0.2s ease;
-          box-shadow: 0 4px 12px rgba(255, 153, 0, 0.15);
-          margin-top: 8px;
-        }
-        .faq-submit-btn:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 16px rgba(255, 153, 0, 0.25);
-          background: linear-gradient(135deg, #FF9900 0%, #FF7700 100%);
-        }
-        .faq-submit-btn:active {
-          transform: translateY(0);
-          box-shadow: 0 2px 8px rgba(255, 153, 0, 0.15);
-        }
-        .faq-submit-btn:disabled {
-          background: #E2E8F0;
-          color: #94A3B8;
-          cursor: not-allowed;
-          transform: none;
-          box-shadow: none;
-        }
-        @keyframes pulse {
-          0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.4); }
-          70% { transform: scale(1); box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); }
-          100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
-        }
-        .online-dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: #16A34A;
-          animation: pulse 2s infinite;
-        }
+            <div className="h-4 w-px bg-slate-200 mx-0.5 hidden xs:block" />
 
-        .btn-primary {
-          background: linear-gradient(135deg, #FF9900 0%, #FF8800 100%);
-          border: none;
-          padding: 10px 22px;
-          color: #fff;
-          font-weight: 700;
-          border-radius: 10px;
-          font-size: 13px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          transition: all 0.2s ease;
-          box-shadow: 0 4px 12px rgba(255, 153, 0, 0.15);
-        }
-        .btn-primary:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 16px rgba(255, 153, 0, 0.25);
-          background: linear-gradient(135deg, #FF9900 0%, #FF7700 100%);
-        }
-        .btn-primary:active {
-          transform: translateY(0);
-          box-shadow: 0 2px 8px rgba(255, 153, 0, 0.15);
-        }
-        .btn-primary:disabled {
-          background: #E2E8F0;
-          color: #94A3B8;
-          cursor: not-allowed;
-          transform: none;
-          box-shadow: none;
-        }
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#232F3E] to-[#1A222D] flex items-center justify-center shadow-xs shrink-0">
+              <AWSBrandLogo className="w-7 sm:w-8 h-[16px] sm:h-[19px]" />
+            </div>
 
-        .btn-danger-outline {
-          background: #FFFFFF;
-          border: 1px solid rgba(220, 38, 38, 0.25);
-          padding: 10px 20px;
-          color: #dc2626;
-          font-weight: 700;
-          border-radius: 10px;
-          font-size: 13px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          transition: all 0.2s ease;
-        }
-        .btn-danger-outline:hover {
-          background: rgba(220, 38, 38, 0.05);
-          border-color: rgba(220, 38, 38, 0.4);
-          transform: translateY(-1px);
-        }
-        .btn-danger-outline:active {
-          transform: translateY(0);
-        }
-        .btn-danger-outline:disabled {
-          border-color: #E2E8F0;
-          color: #94A3B8;
-          cursor: not-allowed;
-          transform: none;
-          background: none;
-        }
-
-        .kb-match-details[open] .kb-match-chevron {
-          transform: rotate(180deg);
-        }
-        .kb-match-details summary::-webkit-details-marker {
-          display: none;
-        }
-        .kb-match-details:hover {
-          border-color: #CBD5E1 !important;
-        }
-      `}</style>
-
-      {/* ── Header ── */}
-      <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "16px 32px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", margin: "24px 24px 0 24px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, background: T.accentLow, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <MessageSquare size={18} color={T.accent} />
+            <div className="min-w-0">
+              <h3 className="font-bold text-[#232F3E] text-sm sm:text-[15px] tracking-tight leading-tight truncate">
+                Core & Crew Chat
+              </h3>
+              <span className="text-[11px] text-slate-500 font-medium truncate block mt-0.5">
+                Shared channel for team discussions and coordination
+              </span>
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: "16px", fontWeight: 700, color: T.text, letterSpacing: "-0.02em", lineHeight: 1.2 }}>Chat Administration</div>
-            <div style={{ fontSize: 11, color: T.muted }}>AWS Club Operations Center</div>
-          </div>
+
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Live Chat</span>
+          </span>
         </div>
 
-        {/* View Switcher */}
-        <div style={{ display: "flex", gap: 6, background: T.surface2, padding: "5px 6px", borderRadius: 12, border: `1px solid ${T.border}`, boxShadow: "inset 0 1px 2px rgba(15,23,42,0.03)" }}>
-          {[
-            { key: "queries",      label: "Queries",        icon: <MessageSquare size={14} /> },
-            { key: "kb",           label: "Knowledge Base", icon: <BookOpen size={14} /> },
-            { key: "crew_chats",   label: "Crew Chat",      icon: <Users size={14} /> },
-            ...(user?.role === "core" ? [{ key: "manage_users", label: "Members", icon: <UserCog size={14} /> }] : []),
-          ].map(v => {
-            const isActive = activeView === v.key;
-            return (
-              <button key={v.key} onClick={() => {
-                setActiveView(v.key as any);
-                if (v.key !== "queries") setSelectedQuery(null);
-              }}
-                onMouseEnter={e => {
-                  if (!isActive) {
-                    (e.currentTarget as HTMLButtonElement).style.background = T.surface3;
-                    (e.currentTarget as HTMLButtonElement).style.color = T.text;
-                  }
-                }}
-                onMouseLeave={e => {
-                  if (!isActive) {
-                    (e.currentTarget as HTMLButtonElement).style.background = "transparent";
-                    (e.currentTarget as HTMLButtonElement).style.color = T.muted;
-                  }
-                }}
-                style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", borderRadius: 8, border: "none", background: isActive ? T.surface : "transparent", color: isActive ? T.accent : T.muted, fontWeight: 700, fontSize: 12, cursor: "pointer", transition: "all .2s cubic-bezier(0.4, 0, 0.2, 1)", whiteSpace: "nowrap", boxShadow: isActive ? "0 4px 12px rgba(255, 153, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.02)" : "none" }}>
-                {v.icon} {v.label}
-              </button>
-            );
-          })}
+        {/* End-to-End Chat Body */}
+        <div className="flex-1 overflow-hidden flex flex-col min-h-0 relative bg-white">
+          <GroupChatPanel user={user} />
         </div>
       </div>
+    );
+  }
 
-      {/* ── Content ── */}
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", padding: "20px 24px 24px 24px" }}>
-        {activeView === "crew_chats" ? (
-          <div style={{ display: "flex", flexDirection: "column", height: "100%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, overflow: "hidden" }}>
-            <div style={{ background: T.surface, color: T.text, padding: "16px 28px", borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{ width: 30, height: 30, borderRadius: 8, background: T.accentLow, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Users size={15} color={T.accent} />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontSize: "14px", fontWeight: 800, color: T.text, letterSpacing: "-0.01em" }}>AWS Club · Core–Crew Chat</span>
-                  </div>
-                  <span style={{ fontSize: 10, color: T.muted, fontWeight: 500 }}>Private communication channel for club operations</span>
-                </div>
-              </div>
-              <span style={{ fontSize: 10, fontWeight: 700, color: T.muted, background: T.surface2, padding: "3px 8px", borderRadius: 6, textTransform: "uppercase", letterSpacing: "0.03em", userSelect: "none" }}>Operations</span>
+  return (
+    <div
+      className="min-h-screen pb-20 antialiased"
+      style={{
+        backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+        backgroundRepeat: "repeat",
+        backgroundSize: "450px auto",
+      }}
+    >
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={cn(
+            "fixed bottom-6 right-4 left-4 sm:left-auto sm:right-8 sm:bottom-8 z-[200] flex items-center gap-2.5 px-5 py-3 rounded-[8px] shadow-xl border backdrop-blur-md animate-[fadeIn_0.2s_ease-out]",
+            toast.type === "success"
+              ? "bg-emerald-50/95 text-emerald-800 border-emerald-100"
+              : "bg-red-50/95 text-red-800 border-red-100"
+          )}
+        >
+          {toast.type === "success" ? (
+            <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+          ) : (
+            <AlertCircle size={16} className="text-red-500 shrink-0" />
+          )}
+          <p className="text-xs font-bold truncate">{toast.message}</p>
+        </div>
+      )}
+
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-6 lg:px-8 pt-3 sm:pt-10 flex flex-col gap-4 sm:gap-6">
+        {/* Header with Breadcrumbs and Tabs */}
+        <header className="flex flex-col gap-3">
+          {/* Top Bar: Breadcrumbs + User */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 min-w-0">
+              <span className="hover:text-[#FF9900] transition-colors font-semibold truncate">AWS SBG REC</span>
+              <span className="text-slate-300">/</span>
+              <span className="text-[#FF9900] font-semibold truncate">Core</span>
+              <span className="text-slate-300">/</span>
+              <span className="text-slate-700 font-semibold truncate">
+                {activeTab === "queries" ? "Questions" : "Quick Answers"}
+              </span>
             </div>
-            <div style={{ flex: 1, overflow: "hidden" }}>
-              <GroupChatPanel user={user} />
+
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-slate-200/90 bg-white/90 shadow-2xs text-[11px] select-none shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <User size={11} className={user?.role === "core" ? "text-[#FF9900]" : "text-slate-400"} />
+              <span className="font-semibold text-slate-700 truncate max-w-[110px] sm:max-w-[160px]">
+                {user?.fullName || user?.name || "Admin"}
+              </span>
+              <span className="text-[9px] uppercase font-bold text-slate-400">({user?.role || "ADMIN"})</span>
             </div>
           </div>
-        ) : activeView === "manage_users" && user?.role === "core" ? (
-          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-            <ManageUsersPanel showToast={showToast} />
-          </div>
-        ) : activeView === "kb" ? (
-          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-            <FAQChipsManager showToast={showToast} />
-          </div>
-        ) : (
-          /* ── Queries & CMS ── */
-          <div style={{ display: "flex", gap: "24px", alignItems: "stretch", flex: 1, minHeight: 0, height: "100%", overflow: "hidden" }}>
-            {/* Left: Query list */}
-            <div style={{ flex: "1 1 60%", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflow: "hidden" }}>
-              {/* List header */}
-              <div style={{ padding: "12px 32px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, flexShrink: 0, background: T.surface2 }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Unhandled Queries</div>
-                  <div style={{ fontSize: 11, color: T.muted }}>{visible.length} showing</div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, background: "#FFFFFF", border: `1px solid ${T.border}`, borderRadius: 6, padding: "6px 10px" }}>
-                    <Search size={12} color={T.muted} />
-                    <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search queries…"
-                      style={{ background: "transparent", border: "none", fontSize: 12, outline: "none", color: T.text, width: 140 }} />
-                  </div>
-                  <button onClick={fetchData} style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, borderRadius: 6, padding: "6px 8px", color: T.muted, cursor: "pointer", display: "flex", alignItems: "center", transition: "background .15s" }}
-                    onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = T.surface2}
-                    onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = "#FFFFFF"}
+
+          {/* Title Row + Tab Switcher */}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+            <div>
+              <p className="font-display text-xl sm:text-2xl lg:text-3xl font-semibold leading-tight tracking-tight text-slate-900">
+                {activeTab === "queries"
+                  ? "User Questions"
+                  : "Quick Answers (FAQ)"}
+              </p>
+              <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
+                {activeTab === "queries"
+                  ? "View questions from students, reply directly, and update chatbot answers."
+                  : "Common questions and answers that the chatbot automatically replies with."}
+              </p>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <div className="grid grid-cols-3 sm:flex items-center bg-slate-100/90 p-1 rounded-lg border border-slate-200/80 shadow-2xs w-full sm:w-auto">
+                {[
+                  { key: "queries", label: "Questions", count: counts.live },
+                  { key: "kb", label: "Quick Answers", count: chips.length },
+                  { key: "crew", label: "Team Chat", count: null },
+                ].map(tab => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.key as any);
+                      setSelectedQuery(null);
+                    }}
+                    className={cn(
+                      "flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer select-none outline-none focus:outline-none text-center",
+                      activeTab === tab.key
+                        ? "bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80"
+                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/40 border border-transparent"
+                    )}
                   >
-                    <RefreshCw size={12} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Filter tabs */}
-              <div style={{ display: "flex", borderBottom: `1px solid ${T.border}`, overflowX: "auto", flexShrink: 0, background: "#FFFFFF", paddingLeft: 12 }}>
-                {TABS.map(tab => {
-                  const isActive = filterTab === tab.key;
-                  const count = queries.filter(q => tab.key === "all" ? true : tab.key === "live" ? (q.status === "live" || q.status === "pending") : tab.key === "resolved" ? (q.status === "resolved" || q.status === "replied") : q.status === tab.key).length;
-                  return (
-                    <button key={tab.key} onClick={() => setFilterTab(tab.key as any)}
-                      style={{ padding: "12px 20px", border: "none", background: "transparent", cursor: "pointer", fontWeight: 600, fontSize: 12, color: isActive ? T.text : T.muted, borderBottom: `2px solid ${isActive ? T.accent : "transparent"}`, display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", transition: "color .15s, border-color .15s" }}>
-                      {tab.icon} {tab.label}
-                      <span style={{ fontSize: 10, background: isActive ? T.accentLow : T.surface2, color: isActive ? T.accent : T.muted, padding: "1px 6px", borderRadius: 99, fontWeight: 700 }}>
-                        {count}
+                    <span className="truncate">{tab.label}</span>
+                    {tab.count !== null && tab.count > 0 && (
+                      <span className={cn(
+                        "text-[10px] px-1.5 py-0.2 rounded-full font-bold shrink-0",
+                        activeTab === tab.key ? "bg-slate-100 text-slate-800" : "bg-slate-200 text-slate-600"
+                      )}>
+                        {tab.count}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Column headers */}
-              <div style={{ display: "grid", gridTemplateColumns: "48px 1fr 64px 64px 90px", gap: 12, padding: "8px 32px", background: T.surface2, borderBottom: `1px solid ${T.border}`, flexShrink: 0 }}>
-                {["ID", "Message", "Match", "Time", "Status"].map(h => (
-                  <span key={h} style={{ fontSize: 10, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>{h}</span>
+                    )}
+                  </button>
                 ))}
               </div>
 
-              {/* List body */}
-              <div style={{ overflowY: "auto", flex: 1, background: "#FFFFFF", maxHeight: "480px" }}>
-                {visible.length === 0 ? (
-                  <div style={{ 
-                    display: "flex", 
-                    flexDirection: "column", 
-                    alignItems: "center", 
-                    justifyContent: "center", 
-                    padding: "80px 24px", 
-                    color: T.muted, 
-                    fontSize: 13,
-                    background: "#FFFFFF"
-                  }}>
-                    <div style={{ 
-                      width: 48, 
-                      height: 48, 
-                      borderRadius: "50%", 
-                      background: "rgba(241, 245, 249, 0.8)", 
-                      display: "flex", 
-                      alignItems: "center", 
-                      justifyContent: "center",
-                      marginBottom: 16,
-                      border: `1px solid ${T.border}`
-                    }}>
-                      <CheckCircle2 size={20} color={T.muted} style={{ opacity: 0.8 }} />
-                    </div>
-                    <div style={{ fontWeight: 700, color: T.text, fontSize: 14, letterSpacing: "-0.01em" }}>No queries found</div>
-                    <div style={{ fontSize: 11, marginTop: 4, color: T.muted }}>All clear for this filter.</div>
-                  </div>
-                ) : visible.map(q => <QueryRow key={q.id} q={q} isSelected={selectedQuery?.id === q.id} onSelect={setSelectedQuery} />)}
-              </div>
-            </div>
-
-            {/* Right: CMS Panel Only */}
-            <div style={{ flex: "1 1 40%", display: "flex", flexDirection: "column", height: "100%", maxHeight: "100%", minHeight: 0, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, overflowX: "hidden", overflowY: "auto" }}>
-              <CMSPanel query={selectedQuery} onSaved={handleSaved} onDismissed={handleDismissed} showToast={showToast} user={user} />
+              {activeTab === "kb" && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddFaqOpen(true)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#232F3E] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer border-none"
+                >
+                  <Plus size={13} />
+                  <span>Add Answer</span>
+                </button>
+              )}
             </div>
           </div>
-        )}
+        </header>
+
+        {/* ── Main Workspace Card ── */}
+        <div className="bg-white border border-slate-200 rounded-xl sm:rounded-[8px] shadow-xs overflow-hidden">
+          {/* TAB 1: QUESTIONS LIST */}
+          {activeTab === "queries" && (
+            <div>
+              {/* Filter Toolbar */}
+              <div className="p-3 sm:p-5 border-b border-slate-100 flex flex-col gap-2.5">
+                {/* Search Bar + Refresh Action */}
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                      placeholder="Search questions..."
+                      className="w-full pl-8 pr-8 py-2 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:border-slate-400 transition-all"
+                    />
+                    {search && (
+                      <button
+                        onClick={() => setSearch("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={fetchQueries}
+                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 transition cursor-pointer shrink-0"
+                    title="Refresh"
+                  >
+                    <RefreshCw size={13} />
+                  </button>
+                </div>
+
+                {/* Status Segmented Pills (Mobile & Desktop) */}
+                <div className="grid grid-cols-4 sm:flex sm:items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80 shadow-2xs w-full sm:w-fit">
+                  {[
+                    { key: "all", label: "All", count: counts.all },
+                    { key: "live", label: "Pending", count: counts.live },
+                    { key: "resolved", label: "Answered", count: counts.resolved },
+                    { key: "dismissed", label: "Dismissed", count: counts.dismissed },
+                  ].map(tab => {
+                    const isActive = statusFilter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setStatusFilter(tab.key as any)}
+                        className={cn(
+                          "flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-md text-xs transition-all cursor-pointer select-none outline-none text-center",
+                          isActive
+                            ? "bg-white text-slate-900 shadow-2xs font-bold"
+                            : "text-slate-600 font-semibold hover:text-slate-950 hover:bg-slate-200/40"
+                        )}
+                      >
+                        <span className="truncate">{tab.label}</span>
+                        <span className={cn(
+                          "text-[10px] px-1 py-0.2 rounded font-bold shrink-0",
+                          isActive ? "text-slate-900 bg-slate-100" : "text-slate-500"
+                        )}>
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* ── MOBILE VIEW: Interactive Cards (Visible on mobile screens) ── */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {loading ? (
+                  <div className="py-14 text-center text-slate-500 text-xs font-medium">
+                    <RefreshCw size={18} className="animate-spin text-[#FF9900] mx-auto mb-2" />
+                    <span>Loading questions...</span>
+                  </div>
+                ) : filteredQueries.length === 0 ? (
+                  <div className="py-14 text-center text-slate-500 text-xs font-semibold px-4">
+                    No questions found matching the selected filter.
+                  </div>
+                ) : (
+                  filteredQueries.map(q => {
+                    const isSelected = selectedQuery?.id === q.id;
+                    const isLive = q.status === "live" || q.status === "pending";
+                    const isResolved = q.status === "resolved" || q.status === "replied";
+                    const simVal = Math.round((q.bestSimilarity || 0) * 100);
+
+                    return (
+                      <div
+                        key={q.id}
+                        onClick={() => setSelectedQuery(q)}
+                        className={cn(
+                          "p-3.5 transition-colors cursor-pointer flex flex-col gap-2 active:bg-slate-50",
+                          isSelected ? "bg-amber-50/70" : "bg-white"
+                        )}
+                      >
+                        {/* Top Meta Line: ID, Time, Status */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-[11px] shrink-0">
+                              #{q.id.slice(-4)}
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-medium truncate">
+                              {relativeTime(q.timestamp)}
+                            </span>
+                          </div>
+
+                          <span className={cn(
+                            "inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border shrink-0",
+                            isLive
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
+                              : isResolved
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-slate-100 text-slate-600 border-slate-200"
+                          )}>
+                            <span className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              isLive ? "bg-amber-500" : isResolved ? "bg-emerald-500" : "bg-slate-400"
+                            )} />
+                            <span>{isLive ? "Pending" : isResolved ? "Answered" : "Dismissed"}</span>
+                          </span>
+                        </div>
+
+                        {/* Question Message */}
+                        <div className="font-bold text-slate-900 text-xs leading-snug">
+                          {q.message}
+                        </div>
+
+                        {/* If answered, reply preview */}
+                        {q.adminReply && (
+                          <div className="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 font-normal line-clamp-2">
+                            <span className="font-semibold text-slate-700">Reply: </span>
+                            {q.adminReply}
+                          </div>
+                        )}
+
+                        {/* Bottom Row: AI Match & Action */}
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                          <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
+                            <span>Match:</span>
+                            <strong className={cn(
+                              simVal >= 50 ? "text-emerald-700" : simVal >= 20 ? "text-amber-700" : "text-slate-600"
+                            )}>
+                              {simVal}%
+                            </strong>
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedQuery(q);
+                            }}
+                            className={cn(
+                              "px-3 py-1 text-xs font-bold rounded-md transition-colors cursor-pointer",
+                              isLive
+                                ? "bg-[#232F3E] text-white hover:bg-slate-800"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            )}
+                          >
+                            {isLive ? "Reply" : "View"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* ── DESKTOP VIEW: Clean Data Table (Visible on md and larger) ── */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/90 text-xs font-bold text-slate-700 uppercase tracking-wider select-none">
+                      <th className="py-3.5 px-5 sm:px-6 w-20">ID</th>
+                      <th className="py-3.5 px-4 min-w-[280px]">Question</th>
+                      <th className="py-3.5 px-4 text-center w-28">Match</th>
+                      <th className="py-3.5 px-4 text-center w-28">Time</th>
+                      <th className="py-3.5 px-4 text-center w-28">Status</th>
+                      <th className="py-3.5 px-5 sm:px-6 text-right w-28">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={6} className="py-16 text-center text-slate-500 font-medium">
+                          <RefreshCw size={18} className="animate-spin text-[#FF9900] mx-auto mb-2" />
+                          <span>Loading questions...</span>
+                        </td>
+                      </tr>
+                    ) : filteredQueries.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-16 text-center text-slate-500 font-semibold">
+                          No questions found.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredQueries.map(q => {
+                        const isSelected = selectedQuery?.id === q.id;
+                        const isLive = q.status === "live" || q.status === "pending";
+                        const isResolved = q.status === "resolved" || q.status === "replied";
+                        const simVal = Math.round((q.bestSimilarity || 0) * 100);
+
+                        return (
+                          <tr
+                            key={q.id}
+                            onClick={() => setSelectedQuery(q)}
+                            className={cn(
+                              "transition-colors cursor-pointer group",
+                              isSelected ? "bg-amber-50/70" : "hover:bg-slate-50/70"
+                            )}
+                          >
+                            {/* ID */}
+                            <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+                              <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                #{q.id.slice(-4)}
+                              </span>
+                            </td>
+
+                            {/* Question */}
+                            <td className="py-3.5 px-4">
+                              <div className="font-bold text-slate-900 line-clamp-1">{q.message}</div>
+                              {q.adminReply && (
+                                <div className="text-[11px] text-slate-500 font-normal line-clamp-1 mt-0.5">
+                                  Reply: {q.adminReply}
+                                </div>
+                              )}
+                            </td>
+
+                            {/* Match */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <span className={cn(
+                                "px-2 py-0.5 rounded text-[11px] font-bold border",
+                                simVal >= 50
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : simVal >= 20
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              )}>
+                                {simVal}%
+                              </span>
+                            </td>
+
+                            {/* Time */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap text-slate-500 font-medium">
+                              {relativeTime(q.timestamp)}
+                            </td>
+
+                            {/* Status */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <span className={cn(
+                                "inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border",
+                                isLive
+                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  : isResolved
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              )}>
+                                <span className={cn(
+                                  "w-1.5 h-1.5 rounded-full",
+                                  isLive ? "bg-amber-500" : isResolved ? "bg-emerald-500" : "bg-slate-400"
+                                )} />
+                                <span>{isLive ? "Pending" : isResolved ? "Answered" : "Dismissed"}</span>
+                              </span>
+                            </td>
+
+                            {/* Action */}
+                            <td className="py-3.5 px-5 sm:px-6 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedQuery(q);
+                                }}
+                                className="px-2.5 py-1 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                              >
+                                {isLive ? "Reply" : "View"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Table Footer */}
+              <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs text-slate-500 font-semibold">
+                <span>{filteredQueries.length} questions</span>
+                <span>AWS SBG REC</span>
+              </div>
+
+              {/* Reply Box when a question is selected */}
+              {selectedQuery && (
+                <div ref={replyBoxRef} className="p-4 sm:p-6 border-t border-slate-200 bg-slate-50/70 space-y-3 sm:space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <MessageSquare size={16} className="text-[#FF9900] shrink-0" />
+                      <span className="text-xs font-bold text-slate-900 uppercase tracking-wide truncate">
+                        Reply to Question #{selectedQuery.id.slice(-4)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedQuery(null)}
+                      className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  {/* Question Banner */}
+                  <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">
+                      User Question
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed">{selectedQuery.message}</p>
+                    {selectedQuery.bestMatchDoc && (
+                      <div className="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+                        <span className="font-semibold text-slate-700">Similar Answer in FAQ: </span>
+                        {selectedQuery.bestMatchDoc}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Reply Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
+                      Your Reply
+                    </label>
+                    <textarea
+                      value={replyText}
+                      onChange={e => setReplyText(e.target.value)}
+                      placeholder="Type your reply here. This will answer the user and help the chatbot answer future questions..."
+                      rows={4}
+                      className="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-400 font-medium resize-y"
+                    />
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    {selectedQuery.status === "live" && (
+                      <button
+                        type="button"
+                        onClick={() => handleDismissQuery(selectedQuery.id)}
+                        className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-red-50 text-slate-600 hover:text-red-700 rounded-lg text-xs font-bold transition cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSendReply}
+                      disabled={submittingReply || !replyText.trim()}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#232F3E] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer border-none disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
+                    >
+                      <Send size={13} />
+                      <span>{submittingReply ? "Sending…" : "Send Reply & Save"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: QUICK ANSWERS (FAQ) */}
+          {activeTab === "kb" && (
+            <div>
+              <div className="p-3.5 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-sm">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={faqSearch}
+                    onChange={e => setFaqSearch(e.target.value)}
+                    placeholder="Search answers..."
+                    className="w-full pl-8 pr-8 py-2 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:border-slate-400 transition-all"
+                  />
+                  {faqSearch && (
+                    <button onClick={() => setFaqSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="text-xs font-bold text-slate-500">
+                  {filteredChips.length} FAQ answers saved
+                </div>
+              </div>
+
+              {/* Answers Grid */}
+              <div className="p-3.5 sm:p-6 divide-y divide-slate-100">
+                {chipsLoading ? (
+                  <div className="py-14 text-center text-xs text-slate-500 font-medium">
+                    <RefreshCw size={18} className="animate-spin text-[#FF9900] mx-auto mb-2" />
+                    <span>Loading answers...</span>
+                  </div>
+                ) : filteredChips.length === 0 ? (
+                  <div className="py-14 text-center text-xs text-slate-500 font-semibold px-4">
+                    No FAQ answers found. Click "Add Answer" above to create one.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                    {filteredChips.map(chip => (
+                      <div
+                        key={chip.id}
+                        className="bg-slate-50/70 border border-slate-200/90 rounded-lg p-3.5 sm:p-4 flex flex-col justify-between gap-3 hover:bg-white hover:border-slate-300 transition-all shadow-2xs"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900 leading-snug">
+                              {chip.question}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteFaq(chip.id)}
+                              className="text-slate-400 hover:text-red-600 p-1 cursor-pointer transition-colors"
+                              title="Delete answer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-2 font-normal leading-relaxed whitespace-pre-line">
+                            {chip.answer}
+                          </p>
+                        </div>
+
+                        <div className="text-[10px] text-slate-400 font-medium uppercase tracking-wider pt-2 border-t border-slate-200/60">
+                          Chatbot Answer
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <Toast toast={toast} onClose={hideToast} />
+      {/* Add Answer Modal */}
+      {isAddFaqOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-4 sm:space-y-5 animate-[fadeIn_0.15s_ease-out]">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <BookOpen size={16} className="text-[#FF9900]" />
+                <h3 className="text-sm font-bold text-slate-900">Add Quick Answer</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddFaqOpen(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateFaq} className="space-y-3.5 sm:space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
+                  Question
+                </label>
+                <input
+                  type="text"
+                  value={faqQuestion}
+                  onChange={e => setFaqQuestion(e.target.value)}
+                  placeholder="e.g. How do I register for an event?"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 font-semibold outline-none focus:border-slate-400"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
+                  Answer
+                </label>
+                <textarea
+                  value={faqAnswer}
+                  onChange={e => setFaqAnswer(e.target.value)}
+                  placeholder="Enter the answer that the chatbot should reply with..."
+                  rows={5}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 font-normal outline-none focus:border-slate-400 resize-y"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddFaqOpen(false)}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingFaq || !faqQuestion.trim() || !faqAnswer.trim()}
+                  className="px-4 py-2 bg-[#232F3E] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  {savingFaq ? "Saving…" : "Save Answer"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

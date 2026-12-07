@@ -11,12 +11,17 @@ import { getAuthSession } from '@/lib/authHelper';
 import { learningService } from '@/services/roadmap.api';
 import { Loader2 } from 'lucide-react';
 import { SkyBackground } from '@/components/Roadmap/SkyBackground';
+import { LearningPageError, categorizeError } from '../error-types';
+import { logError } from '../error-logger';
+import LearningErrorView from '@/components/Learn/LearningErrorView';
 
 export default function TopicRoadmapPage() {
   const router = useRouter();
   const params = useParams();
   const topicSlug = params.topicSlug as string;
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<LearningPageError | null>(null);
+  const [retryTrigger, setRetryTrigger] = useState(0);
 
   const [mounted, setMounted] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(() => {
@@ -58,27 +63,39 @@ export default function TopicRoadmapPage() {
           return;
         }
         setLoading(false);
-      } catch {
+      } catch (err: any) {
         if (!active) return;
+        logError(err, 'topic-page-check-access');
+        setError(categorizeError(err));
         setLoading(false);
       }
     };
 
     checkAccess();
     return () => { active = false; };
-  }, [router, topicSlug]);
+  }, [router, topicSlug, retryTrigger]);
+
+  const handleRetry = () => {
+    setError(null);
+    setLoading(true);
+    setRetryTrigger((prev) => prev + 1);
+  };
+
+  if (error) {
+    return <LearningErrorView error={error} reset={handleRetry} />;
+  }
 
   if (loading) {
     return (
       <LayoutShell>
-        <div className="h-full w-full min-h-[500px] bg-gradient-to-b from-[#bae6fd] via-[#e0f2fe] to-white flex items-center justify-center relative overflow-hidden font-sans select-none">
+        <div className="min-h-screen w-full bg-gradient-to-b from-[#bae6fd] via-[#e0f2fe] to-white flex items-center justify-center relative overflow-hidden font-sans select-none">
           <SkyBackground />
           <div className="relative z-10 flex flex-col items-center gap-4">
             <div className="relative flex items-center justify-center">
               <div className="absolute w-12 h-12 rounded-full bg-sky-500/10 animate-ping" />
               <Loader2 className="w-10 h-10 text-sky-500 animate-spin stroke-[2.5]" />
             </div>
-            <span className="text-[10px] text-slate-500 font-bold tracking-widest uppercase animate-pulse font-heading">
+            <span className="text-[10px] text-slate-500 font-bold tracking-normal uppercase animate-pulse font-heading">
               Preparing Your Journey...
             </span>
           </div>

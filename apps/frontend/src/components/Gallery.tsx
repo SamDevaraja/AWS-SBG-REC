@@ -1,50 +1,30 @@
 "use client";
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { api } from "@/lib/api";
 
 /* ─── Card data ─────────────────────────────────────────────────────────── */
-const CARDS = [
+const DEFAULT_CARDS = [
   {
-    gradient: "linear-gradient(135deg,rgb(130,68,239),#4a7a9b)",
-    label: "Cloud Matrix",
-    sublabel: "120+ builders · Oct 2025 · 24 hours",
-    image: "/images/cloud_jam.jpg",
-    description: "An intensive cloud computing hackathon challenge where student builders collaborate in teams to architect, deploy, and scale innovative solutions on AWS. A true 24-hour sprint from concept to a production-ready application.",
-  },
-  {
-    gradient: "linear-gradient(135deg,#0073BB,#005f9e)",
-    label: "AI Workshop",
-    sublabel: "Bedrock & LLMs · Feb 2026",
-    image: "/images/ai_workshop.jpg",
-    description: "A comprehensive generative AI hands-on session focusing on Amazon Bedrock. Students explored building applications using large language models (LLMs), prompt engineering, and building agentic assistants.",
-  },
-  {
-    gradient: "linear-gradient(135deg,#FF9900,#E68900)",
-    label: "Community Meetup",
-    sublabel: "150+ members · Networking",
+    gradient: "linear-gradient(135deg, #FF9900, #E68900)",
+    label: "St. Joseph Student Community Day",
+    sublabel: "Interactive Community Meetup",
     image: "/images/community_meetup.jpg",
-    description: "A community gathering bringing together cloud practitioners, student developers, and tech professionals to network, share case studies, and discuss the latest industry innovations.",
+    description: "A dynamic student meetup bringing together diverse tracks and inspiring speakers from different domains. Each track features insightful sessions led by speakers with expertise in their respective fields, giving students the opportunity to explore new domains, gain valuable perspectives, and connect with a wider student community.",
   },
   {
-    gradient: "linear-gradient(135deg,#2c4a62,#3d6680)",
-    label: "Certification Bootcamp",
-    sublabel: "100+ students certified",
-    image: "/images/bootcamp.jpg",
-    description: "A focused interactive workspace session where students collaborated on preparation for AWS certifications, shared learnings from technical bootcamps, and engaged in peer mentoring.",
-  },
-  {
-    gradient: "linear-gradient(135deg,#005f9e,#0073BB)",
-    label: "re:Invent Watch Party",
-    sublabel: "Cloud Matrix Event",
-    image: "/images/ai_workshop.jpg",
-    description: "An expert panel discussion and watch party highlighting the most exciting announcements and technical breakthroughs from AWS re:Invent, sharing actionable insights for developers.",
-  },
-  {
-    gradient: "linear-gradient(135deg,#243448,#2d4f6b)",
-    label: "Robo Wolke",
-    sublabel: "Robotics & IoT Showcase · Dobot Magician",
+    gradient: "linear-gradient(135deg, #243448, #2d4f6b)",
+    label: "RoboWolke – From Pixels to Motion",
+    sublabel: "Robotics & Cloud Intelligence",
     image: "/images/robo_wolke_journey.jpg",
-    description: "An experimental robotics exhibition demonstrating the integration of cloud computing with physical hardware. The showcase highlighted controlling Dobot Magician robotic arms using AWS-backed cloud services.",
+    description: "Where robotics meets cloud intelligence. RoboWolke explores how machines see, analyze, and act in real time through Computer Vision, cloud integration, and data-driven automation.",
+  },
+  {
+    gradient: "linear-gradient(135deg, rgb(130,68,239), #4a7a9b)",
+    label: "Cloud Matrix",
+    sublabel: "Cloud Computing Fundamentals",
+    image: "/images/cloud_jam.jpg",
+    description: "An engaging introduction to the world of cloud computing, covering its fundamentals, diverse career paths, and industry-relevant certifications. The session concludes with an interactive quiz, putting participants’ cloud knowledge to the test.",
   },
 ];
 
@@ -53,72 +33,78 @@ const CARD_H     = 460;   // card height px
 const Y_STEP     = 12;    // vertical offset per depth level (stack peek)
 const SCALE_STEP = 0.03;  // scale reduction per depth level
 const AUTO_MS    = 3200;  // auto-advance interval (ms)
-const N          = CARDS.length;
 
 /* ─── Shared card face ──────────────────────────────────────────────────── */
 function CardFace({
   card,
-  index,
-  total,
 }: {
-  card: (typeof CARDS)[0];
-  index: number;
-  total: number;
+  card: (typeof DEFAULT_CARDS)[0];
 }) {
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", zIndex: 2 }}>
-      {/* Text Content */}
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <div
-          style={{
-            fontSize: "11px",
-            fontWeight: 800,
-            color: "#FF9900",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            marginBottom: "4px",
-          }}
-        >
-          {card.sublabel}
+    <div className="flex flex-col justify-center h-full w-full">
+      {/* Eyebrow Tag */}
+      {card.sublabel && (
+        <div className="flex items-center gap-2 mb-1.5">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FF9900]">
+            {card.sublabel}
+          </span>
         </div>
-        <div
-          style={{
-            fontSize: "clamp(16px, 2.5vw, 19px)",
-            fontWeight: 800,
-            color: "#FFFFFF",
-            marginBottom: "7px",
-            lineHeight: 1.2,
-          }}
-        >
-          {card.label}
-        </div>
-        <p
-          style={{
-            fontSize: "clamp(11.5px, 1.5vw, 13px)",
-            color: "rgba(255, 255, 255, 0.82)",
-            lineHeight: 1.5,
-            margin: 0,
-          }}
-        >
-          {card.description}
-        </p>
-      </div>
+      )}
+
+      {/* Main Title */}
+      <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug mb-2 font-display">
+        {card.label}
+      </h3>
+
+      {/* Description */}
+      <p className="text-xs sm:text-[13px] text-slate-300/90 leading-relaxed font-normal m-0 line-clamp-4">
+        {card.description}
+      </p>
     </div>
   );
 }
 
 /* ─── Gallery ───────────────────────────────────────────────────────────── */
-export default function Gallery() {
-  /* order[0] = top card, order[N-1] = bottom card */
+interface GalleryProps {
+  previewData?: any[];
+}
+
+export default function Gallery({ previewData }: GalleryProps = {}) {
+  const [cards, setCards] = useState<any[]>(previewData || DEFAULT_CARDS);
   const [order, setOrder] = useState<number[]>(() =>
-    CARDS.map((_, i) => i)
+    (previewData || DEFAULT_CARDS).map((_, i) => i)
   );
   const [flyingIdx, setFlyingIdx] = useState<number | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
+  const N = cards.length;
+
+  useEffect(() => {
+    if (previewData) {
+      setCards(previewData);
+      setOrder(previewData.map((_, i) => i));
+    }
+  }, [previewData]);
+
+  useEffect(() => {
+    if (previewData) return;
+    let active = true;
+    api.get<any[]>("/homepage/journeys")
+      .then((res) => {
+        if (active && res && res.length > 0) {
+          setCards(res);
+          setOrder(res.map((_, i) => i));
+        }
+      })
+      .catch((err) => {
+        // Silently use fallback default journeys data
+      });
+    return () => { active = false; };
+  }, [previewData]);
+
   /* ── Advance: top card flies up, deck rotates ─────────────────────── */
   const advance = useCallback(() => {
-    if (isBusy) return;
+    if (isBusy || order.length === 0) return;
     setIsBusy(true);
 
     const topCardIdx = order[0];
@@ -143,7 +129,9 @@ export default function Gallery() {
     return () => clearInterval(t);
   }, [advance]);
 
-  const currentTopCard = CARDS[order[0]];
+  if (order.length === 0 || cards.length === 0) return null;
+
+  const currentTopCard = cards[order[0]];
 
   return (
     <section
@@ -152,7 +140,7 @@ export default function Gallery() {
         width: "100%",
         minHeight: "auto",
         padding: "32px 24px 16px",
-        background: "#0b0f19", // Solid rich dark background to prevent bleed-through
+        background: "#0D1320", // Deep balanced dark background
         position: "relative",
         zIndex: 2, // Layer above fixed light-gradient background
         overflow: "hidden",
@@ -167,28 +155,30 @@ export default function Gallery() {
       {/* ── Immersive Blurred Background ──────────────────────────── */}
       <div style={{ position: "absolute", inset: 0, zIndex: 0, overflow: "hidden" }}>
         <AnimatePresence mode="popLayout">
-          <motion.div
-            key={currentTopCard.image}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.5 }} // Increased ambient glow
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8 }}
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundImage: `url(${currentTopCard.image})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              filter: "blur(50px) scale(1.15)", // Smooth edge blur
-            }}
-          />
+          {currentTopCard && (
+            <motion.div
+              key={currentTopCard.image}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.52 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.8 }}
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundImage: `url(${currentTopCard.image})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                filter: "blur(50px) scale(1.15)", // Smooth natural ambient blur
+              }}
+            />
+          )}
         </AnimatePresence>
-        {/* Dark radial gradient overlay for high contrast */}
+        {/* Balanced dark radial gradient overlay */}
         <div
           style={{
             position: "absolute",
             inset: 0,
-            background: "radial-gradient(circle at center, rgba(10, 15, 30, 0.65) 0%, rgba(10, 15, 30, 0.95) 100%)",
+            background: "radial-gradient(circle at center, rgba(13, 19, 32, 0.55) 0%, rgba(10, 15, 26, 0.88) 100%)",
           }}
         />
       </div>
@@ -258,8 +248,10 @@ export default function Gallery() {
         {/* Stack cards — rendered back-to-front (bottom first) */}
         {[...order].reverse().map((cardIdx, revDepth) => {
           const depth = N - 1 - revDepth;
-          const card = CARDS[cardIdx];
+          const card = cards[cardIdx];
           const isTop = depth === 0;
+
+          if (!card) return null;
 
           return (
             <motion.div
@@ -340,9 +332,9 @@ export default function Gallery() {
                 style={{
                   height: "190px",
                   width: "100%",
-                  background: "#111622",
+                  background: "linear-gradient(180deg, #111726 0%, #0B0F19 100%)",
                   borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-                  padding: "20px 24px",
+                  padding: "22px 28px",
                   boxSizing: "border-box",
                   position: "relative",
                   display: "flex",
@@ -350,7 +342,7 @@ export default function Gallery() {
                   justifyContent: "center",
                 }}
               >
-                <CardFace card={card} index={cardIdx} total={N} />
+                <CardFace card={card} />
               </div>
 
               {/* Dimming shadow for cards deeper in stack */}
@@ -359,164 +351,16 @@ export default function Gallery() {
                   style={{
                     position: "absolute",
                     inset: 0,
-                    background: "rgba(15, 23, 42, 0.35)",
-                    zIndex: 10,
-                    borderRadius: 20,
+                    background: "rgba(10, 15, 25, 0.4)",
+                    zIndex: 3,
+                    pointerEvents: "none",
                   }}
                 />
               )}
             </motion.div>
           );
         })}
-
-        {/* Flying card overlay — exits upward */}
-        <AnimatePresence>
-          {flyingIdx !== null && (
-            <motion.div
-              key="flying"
-              initial={{ y: 0, scale: 1, opacity: 1, rotateX: 0 }}
-              animate={{
-                y: -CARD_H * 1.4,
-                scale: 0.82,
-                opacity: 0,
-                rotateX: -20,
-              }}
-              exit={{}}
-              transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                height: CARD_H,
-                borderRadius: 20,
-                overflow: "hidden",
-                zIndex: N + 10,
-                pointerEvents: "none",
-                transformOrigin: "top center",
-                boxShadow: "0 24px 56px rgba(0,0,0,0.55)",
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              {/* Top half: Image */}
-              <div style={{ height: "270px", width: "100%", position: "relative", overflow: "hidden" }}>
-                {CARDS[flyingIdx].image && (
-                  <img
-                    src={CARDS[flyingIdx].image}
-                    alt={CARDS[flyingIdx].label}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                      objectPosition: "center",
-                    }}
-                  />
-                )}
-                {/* Counter badge */}
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 18,
-                    right: 18,
-                    background: "rgba(15, 23, 42, 0.65)",
-                    backdropFilter: "blur(8px)",
-                    WebkitBackdropFilter: "blur(8px)",
-                    border: "1px solid rgba(255,255,255,0.15)",
-                    borderRadius: 100,
-                    padding: "4px 12px",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "#fff",
-                    zIndex: 5,
-                  }}
-                >
-                  {String(flyingIdx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}
-                </div>
-              </div>
-
-              {/* Bottom half: Solid dark text container */}
-              <div
-                style={{
-                  height: "190px",
-                  width: "100%",
-                  background: "#111622",
-                  borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-                  padding: "20px 24px",
-                  boxSizing: "border-box",
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                }}
-              >
-                <CardFace
-                  card={CARDS[flyingIdx]}
-                  index={flyingIdx}
-                  total={N}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* ── Centered Controls Below Photo Stack ────────────────────── */}
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 16,
-          marginTop: "10px",
-          zIndex: 2,
-          position: "relative",
-        }}
-      >
-        {/* Dot progress indicators */}
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          {CARDS.map((_, i) => (
-            <motion.div
-              key={i}
-              animate={{
-                width: order[0] === i ? 26 : 9,
-                backgroundColor:
-                  order[0] === i ? "#FF9900" : "rgba(255, 255, 255, 0.35)",
-              }}
-              transition={{ duration: 0.3 }}
-              style={{ height: 9, borderRadius: 100, cursor: "pointer" }}
-              onClick={(e) => {
-                e.stopPropagation(); // Prevent advancing the deck on dot click
-                if (isBusy) return;
-                const steps = (order.indexOf(i) + N) % N;
-                if (steps === 0) return;
-                let count = 0;
-                const tick = () => {
-                  if (count >= steps) return;
-                  count++;
-                  advance();
-                  if (count < steps) setTimeout(tick, 180); // Advance animation timing
-                };
-                tick();
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Click hint */}
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            color: "rgba(255, 255, 255, 0.6)",
-            letterSpacing: "0.02em",
-          }}
-        >
-          Click photo to advance
-        </span>
       </div>
     </section>
   );
 }
-
-
