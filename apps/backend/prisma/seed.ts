@@ -160,6 +160,7 @@ async function main() {
   // Create Users with new credentials
   const coreHashedPassword = await bcrypt.hash('pranav123', 10);
   const crewHashedPassword = await bcrypt.hash('sam123', 10);
+  const enthusiastHashedPassword = await bcrypt.hash('enthusiast123', 10);
 
   const coreUser = await prisma.user.upsert({
     where: { email: 'pranavranjan@rajalakshmi.edu.in' },
@@ -167,6 +168,7 @@ async function main() {
       password: coreHashedPassword,
       firstName: 'Pranav',
       lastName: 'Ranjan',
+      role: 'core',
       isActive: true,
     },
     create: {
@@ -174,6 +176,7 @@ async function main() {
       password: coreHashedPassword,
       firstName: 'Pranav',
       lastName: 'Ranjan',
+      role: 'core',
       phone: '+1234567890',
       isActive: true,
     },
@@ -185,6 +188,7 @@ async function main() {
       password: crewHashedPassword,
       firstName: 'Sam',
       lastName: 'Devaraja',
+      role: 'crew',
       isActive: true,
     },
     create: {
@@ -192,18 +196,40 @@ async function main() {
       password: crewHashedPassword,
       firstName: 'Sam',
       lastName: 'Devaraja',
+      role: 'crew',
       phone: '+1234567891',
       isActive: true,
     },
   });
 
-  console.log('Created core and crew users');
+  const enthusiastUser = await prisma.user.upsert({
+    where: { email: 'enthusiast@rajalakshmi.edu.in' },
+    update: {
+      password: enthusiastHashedPassword,
+      firstName: 'Cloud',
+      lastName: 'Enthusiast',
+      role: 'enthusiasts',
+      isActive: true,
+    },
+    create: {
+      email: 'enthusiast@rajalakshmi.edu.in',
+      password: enthusiastHashedPassword,
+      firstName: 'Cloud',
+      lastName: 'Enthusiast',
+      role: 'enthusiasts',
+      phone: '+1234567892',
+      isActive: true,
+    },
+  });
+
+  console.log('Created core, crew, and enthusiast users');
 
   // Assign Roles to Users
   const superAdminRole = roles.find((r) => r.name === ROLES.SUPER_ADMIN)!;
   const adminRole = roles.find((r) => r.name === ROLES.ADMIN)!;
   const organizerRole = roles.find((r) => r.name === ROLES.ORGANIZER)!;
   const scannerRole = roles.find((r) => r.name === ROLES.SCANNER)!;
+  const enthusiastRole = roles.find((r) => r.name === ROLES.ENTHUSIAST)!;
 
   await Promise.all([
     prisma.userRole.upsert({
@@ -226,6 +252,11 @@ async function main() {
       update: {},
       create: { userId: crewUser.id, roleId: scannerRole.id },
     }),
+    prisma.userRole.upsert({
+      where: { userId_roleId: { userId: enthusiastUser.id, roleId: enthusiastRole.id } },
+      update: {},
+      create: { userId: enthusiastUser.id, roleId: enthusiastRole.id },
+    }),
   ]);
 
   console.log('Assigned roles to users');
@@ -242,82 +273,60 @@ async function main() {
   // Create Events
   const event1 = await prisma.event.upsert({
     where: { id: 'event-seed-001' },
-    update: {},
+    update: {
+      title: 'AWS Community Day 2026',
+      category: 'Bootcamp',
+      shortDescription: 'Experience a day of Cloud, Code, Community and Innovation with AWS Heroes and architects!',
+      description: 'Join developers, cloud enthusiasts, and tech leaders from across the region. Features deep-dive technical talks, interactive labs, and panels led by AWS Heroes, User Group leaders, and industry practitioners.',
+      posterImage: '/events/community_day.jpg',
+      venue: 'Rajalakshmi Engineering College',
+      mode: 'HYBRID',
+      capacity: 300,
+      date: new Date('2026-09-12T09:30:00Z'),
+      time: '09:30',
+      registrationDeadline: new Date('2026-09-11T23:59:59Z'),
+      status: 'REGISTRATION_OPEN',
+    },
     create: {
       id: 'event-seed-001',
-      title: 'Annual Tech Conference 2026',
-      category: 'Technology',
-      description:
-        'Join us for the biggest technology conference of the year featuring industry leaders and cutting-edge innovations.',
-      shortDescription: 'Annual technology conference with industry leaders',
-      venue: 'Convention Center, Hall A',
+      title: 'AWS Community Day 2026',
+      category: 'Bootcamp',
+      shortDescription: 'Experience a day of Cloud, Code, Community and Innovation with AWS Heroes and architects!',
+      description: 'Join developers, cloud enthusiasts, and tech leaders from across the region. Features deep-dive technical talks, interactive labs, and panels led by AWS Heroes, User Group leaders, and industry practitioners.',
+      posterImage: '/events/community_day.jpg',
+      venue: 'Rajalakshmi Engineering College',
       mode: 'HYBRID',
-      capacity: 500,
-      date: new Date('2026-09-15'),
-      time: '09:00',
-      registrationDeadline: new Date('2026-09-01'),
+      capacity: 300,
+      date: new Date('2026-09-12T09:30:00Z'),
+      time: '09:30',
+      registrationDeadline: new Date('2026-09-11T23:59:59Z'),
       status: 'REGISTRATION_OPEN',
       organizerId: coreUser.id,
       agenda: {
         create: [
-          {
-            title: 'Opening Keynote',
-            speaker: 'Dr. Sarah Chen',
-            startTime: '09:00',
-            endTime: '10:00',
-          },
-          {
-            title: 'AI in Enterprise Workshop',
-            speaker: 'James Wilson',
-            startTime: '10:30',
-            endTime: '12:00',
-          },
-          { title: 'Lunch Break', speaker: null, startTime: '12:00', endTime: '13:00' },
-          {
-            title: 'Cloud Architecture Panel',
-            speaker: 'Multiple Speakers',
-            startTime: '13:00',
-            endTime: '14:30',
-          },
-          { title: 'Networking Session', speaker: null, startTime: '14:30', endTime: '15:30' },
+          { title: 'Welcome Keynote & Cloud Trends', speaker: 'AWS Heroes', startTime: '09:30', endTime: '10:30' },
+          { title: 'Hands-on Builders Workshop', speaker: 'Architect Team', startTime: '10:30', endTime: '12:30' },
+          { title: 'Networking & Lunch break', speaker: null, startTime: '12:30', endTime: '13:30' },
+          { title: 'Breakout Sessions: DevOps, AI/ML & Security', speaker: 'Industry Mentors', startTime: '13:30', endTime: '15:30' },
+          { title: 'Closing Notes & Quiz Giveaways', speaker: 'Core Team', startTime: '15:30', endTime: '17:00' },
         ],
       },
       speakers: {
         create: [
           {
-            name: 'Dr. Sarah Chen',
-            role: 'Chief Technology Officer',
-            organization: 'TechVision Inc.',
-            bio: 'Dr. Chen has over 20 years of experience in leading technology innovations.',
-            linkedinUrl: 'https://linkedin.com/in/sarah-chen',
-          },
-          {
-            name: 'James Wilson',
-            role: 'AI Research Lead',
-            organization: 'DeepMind Labs',
-            bio: 'James is a renowned AI researcher with multiple publications in top-tier journals.',
-            linkedinUrl: 'https://linkedin.com/in/james-wilson',
+            name: 'AWS Club REC Speaker Team',
+            role: 'Tech Leaders & Community Heroes',
+            organization: 'AWS Community',
+            bio: 'AWS Community Heroes sharing best practices and real-world architectures.',
+            linkedinUrl: 'https://linkedin.com',
           },
         ],
       },
       formFields: {
         create: [
-          { label: 'Company Name', type: 'TEXT', isRequired: false, fieldOrder: 0 },
-          { label: 'Job Title', type: 'TEXT', isRequired: false, fieldOrder: 1 },
-          {
-            label: 'Dietary Requirements',
-            type: 'DROPDOWN',
-            isRequired: false,
-            fieldOrder: 2,
-            options: { values: ['None', 'Vegetarian', 'Vegan', 'Halal', 'Other'] },
-          },
-          {
-            label: 'T-shirt Size',
-            type: 'DROPDOWN',
-            isRequired: false,
-            fieldOrder: 3,
-            options: { values: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
-          },
+          { label: 'Year of Study', type: 'DROPDOWN', isRequired: true, fieldOrder: 0, options: { values: ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Other'] } },
+          { label: 'Department', type: 'TEXT', isRequired: true, fieldOrder: 1 },
+          { label: 'T-shirt Size', type: 'DROPDOWN', isRequired: false, fieldOrder: 2, options: { values: ['S', 'M', 'L', 'XL', 'XXL'] } },
         ],
       },
     },
@@ -325,67 +334,50 @@ async function main() {
 
   const event2 = await prisma.event.upsert({
     where: { id: 'event-seed-002' },
-    update: {},
-    create: {
-      id: 'event-seed-002',
-      title: 'Community Health & Wellness Fair',
-      category: 'Health',
-      description:
-        'Free health screenings, wellness workshops, and community resources for all ages.',
-      shortDescription: 'Free health screenings and wellness workshops',
-      venue: 'City Park Pavilion',
+    update: {
+      title: 'ROBOWOLKE - From Pixels to Motion!',
+      category: 'Workshop',
+      shortDescription: 'Where robotics meets cloud intelligence. Workshop on DOBOT and Computer Vision Integration with AWS.',
+      description: 'TRS REC x AWS REC present a workshop on DOBOT and Computer Vision Integration with AWS. Learn how containerized workloads and AWS IoT Greengrass connect robotic platforms to vision models.',
+      posterImage: '/events/robowolke.jpg',
+      venue: 'ANEW104, Rajalakshmi Engineering College',
       mode: 'OFFLINE',
       capacity: 200,
-      date: new Date('2026-07-20'),
-      time: '10:00',
-      registrationDeadline: new Date('2026-07-15'),
-      status: 'REGISTRATION_OPEN',
+      date: new Date('2026-04-29T09:00:00Z'),
+      time: '09:00',
+      registrationDeadline: new Date('2026-04-28T23:59:59Z'),
+      status: 'COMPLETED',
+    },
+    create: {
+      id: 'event-seed-002',
+      title: 'ROBOWOLKE - From Pixels to Motion!',
+      category: 'Workshop',
+      shortDescription: 'Where robotics meets cloud intelligence. Workshop on DOBOT and Computer Vision Integration with AWS.',
+      description: 'TRS REC x AWS REC present a workshop on DOBOT and Computer Vision Integration with AWS. Learn how containerized workloads and AWS IoT Greengrass connect robotic platforms to vision models.',
+      posterImage: '/events/robowolke.jpg',
+      venue: 'ANEW104, Rajalakshmi Engineering College',
+      mode: 'OFFLINE',
+      capacity: 200,
+      date: new Date('2026-04-29T09:00:00Z'),
+      time: '09:00',
+      registrationDeadline: new Date('2026-04-28T23:59:59Z'),
+      status: 'COMPLETED',
       organizerId: coreUser.id,
       agenda: {
         create: [
-          {
-            title: 'Welcome & Opening Remarks',
-            speaker: 'Mayor Johnson',
-            startTime: '10:00',
-            endTime: '10:30',
-          },
-          {
-            title: 'Free Health Screenings',
-            speaker: 'Community Health Team',
-            startTime: '10:30',
-            endTime: '13:00',
-          },
-          {
-            title: 'Yoga & Meditation Workshop',
-            speaker: 'Lisa Thompson',
-            startTime: '14:00',
-            endTime: '15:00',
-          },
+          { title: 'Computer Vision & AWS IoT Introduction', speaker: 'TRS & AWS Leads', startTime: '09:00', endTime: '10:30' },
+          { title: 'Interactive Dobot Programming Lab', speaker: 'Hardware Engineers', startTime: '10:30', endTime: '12:30' },
+          { title: 'Deployment & Integration', speaker: 'Mentors', startTime: '12:30', endTime: '14:00' },
         ],
       },
       speakers: {
         create: [
           {
-            name: 'Mayor Johnson',
-            role: 'Mayor',
-            organization: 'City Government',
-            bio: 'Serving the community for over a decade.',
-            linkedinUrl: 'https://linkedin.com/in/mayor-johnson',
+            name: 'TRS x AWS Technical Leads',
+            role: 'Robotics & Cloud Mentors',
+            organization: 'REC',
+            bio: 'Expert team bridging edge robotics with cloud intelligence.',
           },
-          {
-            name: 'Lisa Thompson',
-            role: 'Certified Yoga Instructor',
-            organization: 'Wellness Center',
-            bio: 'Certified yoga instructor with a passion for community health.',
-            linkedinUrl: 'https://linkedin.com/in/lisa-thompson',
-          },
-        ],
-      },
-      formFields: {
-        create: [
-          { label: 'Emergency Contact Name', type: 'TEXT', isRequired: true, fieldOrder: 0 },
-          { label: 'Emergency Contact Phone', type: 'PHONE', isRequired: true, fieldOrder: 1 },
-          { label: 'Any existing conditions?', type: 'CHECKBOX', isRequired: false, fieldOrder: 2 },
         ],
       },
     },
@@ -393,74 +385,80 @@ async function main() {
 
   const event3 = await prisma.event.upsert({
     where: { id: 'event-seed-003' },
-    update: {},
-    create: {
-      id: 'event-seed-003',
-      title: 'Startup Pitch Night',
-      category: 'Business',
-      description:
-        'Watch 10 innovative startups pitch their ideas to a panel of experienced investors.',
-      shortDescription: 'Startup pitches to investors',
-      venue: 'Innovation Hub, Downtown',
+    update: {
+      title: 'Cloud Matrix - Careers & Certifications',
+      category: 'Seminar',
+      shortDescription: 'Cloud Computing - From Basics to Careers & AWS Certifications.',
+      description: 'Learn cloud fundamentals, career paths, and AWS certifications in one comprehensive session hosted by AWS Cloud Club REC.',
+      posterImage: '/events/cloud_matrix.jpg',
+      venue: 'ANEW104, Rajalakshmi Engineering College',
       mode: 'OFFLINE',
       capacity: 150,
-      date: new Date('2026-06-25'),
-      time: '18:00',
-      registrationDeadline: new Date('2026-06-20'),
-      status: 'REGISTRATION_OPEN',
+      date: new Date('2026-04-18T08:00:00Z'),
+      time: '08:00',
+      registrationDeadline: new Date('2026-04-17T23:59:59Z'),
+      status: 'COMPLETED',
+    },
+    create: {
+      id: 'event-seed-003',
+      title: 'Cloud Matrix - Careers & Certifications',
+      category: 'Seminar',
+      shortDescription: 'Cloud Computing - From Basics to Careers & AWS Certifications.',
+      description: 'Learn cloud fundamentals, career paths, and AWS certifications in one comprehensive session hosted by AWS Cloud Club REC.',
+      posterImage: '/events/cloud_matrix.jpg',
+      venue: 'ANEW104, Rajalakshmi Engineering College',
+      mode: 'OFFLINE',
+      capacity: 150,
+      date: new Date('2026-04-18T08:00:00Z'),
+      time: '08:00',
+      registrationDeadline: new Date('2026-04-17T23:59:59Z'),
+      status: 'COMPLETED',
       organizerId: coreUser.id,
       agenda: {
         create: [
-          { title: 'Doors Open & Networking', speaker: null, startTime: '18:00', endTime: '18:30' },
-          {
-            title: 'Startup Pitches (10 x 5 min)',
-            speaker: 'Various Founders',
-            startTime: '18:30',
-            endTime: '19:30',
-          },
-          {
-            title: 'Investor Q&A Panel',
-            speaker: 'Investor Panel',
-            startTime: '19:30',
-            endTime: '20:15',
-          },
-          { title: 'Awards & Networking', speaker: null, startTime: '20:15', endTime: '21:00' },
-        ],
-      },
-      speakers: {
-        create: [
-          {
-            name: 'Alex Rivera',
-            role: 'Managing Partner',
-            organization: 'Venture Capital Partners',
-            bio: 'Angel investor with 15+ years in startup funding.',
-            linkedinUrl: 'https://linkedin.com/in/alex-rivera',
-          },
-          {
-            name: 'Priya Patel',
-            role: 'Director of Innovation',
-            organization: 'TechAccelerate',
-            bio: 'Leading accelerator programs for early-stage startups.',
-            linkedinUrl: 'https://linkedin.com/in/priya-patel',
-          },
-        ],
-      },
-      formFields: {
-        create: [
-          {
-            label: 'Are you a founder or investor?',
-            type: 'RADIO',
-            isRequired: true,
-            fieldOrder: 0,
-            options: { values: ['Founder', 'Investor', 'Attendee'] },
-          },
-          { label: 'Company Name (if applicable)', type: 'TEXT', isRequired: false, fieldOrder: 1 },
+          { title: 'Introduction to Cloud Concepts', speaker: 'Cloud Club Leads', startTime: '08:00', endTime: '08:30' },
+          { title: 'AWS Certification Maps & Preparation', speaker: 'Certified Architects', startTime: '08:30', endTime: '09:30' },
+          { title: 'Q&A and Resource Distribution', speaker: null, startTime: '09:30', endTime: '10:00' },
         ],
       },
     },
   });
 
-  console.log('Created 3 events');
+  const event4 = await prisma.event.upsert({
+    where: { id: 'event-seed-004' },
+    update: {
+      title: 'Investiture Ceremony 2026',
+      category: 'Workshop',
+      shortDescription: 'Join us as we step into a new chapter of innovation, collaboration and leadership with AWS Cloud Club REC.',
+      description: 'This marks the formal establishment of the AWS Cloud Club REC student chapter. Introduction of office bearers, annual roadmap, and introductory cloud session.',
+      posterImage: '/events/investiture.jpg',
+      venue: 'ANEW201, Rajalakshmi Engineering College',
+      mode: 'OFFLINE',
+      capacity: 150,
+      date: new Date('2026-02-21T09:30:00Z'),
+      time: '09:30',
+      registrationDeadline: new Date('2026-02-20T23:59:59Z'),
+      status: 'COMPLETED',
+    },
+    create: {
+      id: 'event-seed-004',
+      title: 'Investiture Ceremony 2026',
+      category: 'Workshop',
+      shortDescription: 'Join us as we step into a new chapter of innovation, collaboration and leadership with AWS Cloud Club REC.',
+      description: 'This marks the formal establishment of the AWS Cloud Club REC student chapter. Introduction of office bearers, annual roadmap, and introductory cloud session.',
+      posterImage: '/events/investiture.jpg',
+      venue: 'ANEW201, Rajalakshmi Engineering College',
+      mode: 'OFFLINE',
+      capacity: 150,
+      date: new Date('2026-02-21T09:30:00Z'),
+      time: '09:30',
+      registrationDeadline: new Date('2026-02-20T23:59:59Z'),
+      status: 'COMPLETED',
+      organizerId: coreUser.id,
+    },
+  });
+
+  console.log('Created 4 official events');
 
   // Fetch form fields for event1 to create registration answers
   const event1Fields = await prisma.formField.findMany({
@@ -617,6 +615,7 @@ async function main() {
   await seedCertifications();
   await seedDomainsAndTopics();
   await seedCareerRoles();
+  await seedLearningGuidelines();
 
   console.log('Seeding completed successfully!');
 }
@@ -1196,6 +1195,105 @@ async function seedCareerRoles() {
   }
 
   console.log("✅ Career roles, pathways, and opportunities seeded");
+}
+
+async function seedLearningGuidelines() {
+  console.log("Seeding learning guidelines...");
+  const guidelines = [
+    {
+      title: 'Complete modules in sequence.',
+      description: 'Modules must be completed in order. Skipping ahead is not allowed.',
+      icon: 'STEP_FUNCTIONS',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 0,
+    },
+    {
+      title: 'Revisit completed modules anytime.',
+      description: 'After completing a module, you can return to it at any time for revision and learning.',
+      icon: 'S3',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 1,
+    },
+    {
+      title: 'Unlock topics through progress.',
+      description: 'Complete all modules in a topic to unlock the next topic.',
+      icon: 'IAM',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 2,
+    },
+    {
+      title: 'Quiz Attempt Policy',
+      description: 'Each quiz can only be attempted once. Review the learning material carefully before starting.',
+      icon: 'CONFIG',
+      prominent: true,
+      prominentColor: 'AMBER',
+      orderIndex: 3,
+    },
+    {
+      title: 'Earn points through learning and quiz performance.',
+      description: 'Completing a module awards 50% of the available points automatically.',
+      icon: 'CLOUDWATCH',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 4,
+    },
+    {
+      title: 'Quiz accuracy determines the remaining points.',
+      description: 'The remaining 50% is awarded based on your quiz score. Higher accuracy earns more points.',
+      icon: 'QUICKSIGHT',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 5,
+    },
+    {
+      title: 'Follow the learning path.',
+      description: 'Modules, levels, and topics must be completed in order. You cannot jump between modules, levels, or topics.',
+      icon: 'APPLICATION_COMPOSER',
+      prominent: false,
+      prominentColor: null,
+      orderIndex: 6,
+    },
+  ];
+
+  for (const g of guidelines) {
+    const existing = await prisma.learningGuideline.findUnique({
+      where: { title: g.title }
+    });
+
+    if (!existing) {
+      await prisma.learningGuideline.create({
+        data: g as any
+      });
+    } else {
+      await prisma.learningGuideline.update({
+        where: { id: existing.id },
+        data: {
+          description: g.description,
+          icon: g.icon as any,
+          prominent: g.prominent,
+          prominentColor: g.prominentColor as any,
+          orderIndex: g.orderIndex,
+        }
+      });
+    }
+  }
+  console.log("✅ Learning guidelines seeded");
+
+  // Seed default configuration settings if they do not exist
+  const existingSettings = await prisma.learningGuidelineSettings.findFirst();
+  if (!existingSettings) {
+    await prisma.learningGuidelineSettings.create({
+      data: {
+        headerIcon: 'LIGHTBULB',
+        headerTitle: 'GUIDELINES',
+        headerDescription: 'Platform learning rules and progression guidelines',
+      },
+    });
+    console.log("✅ Default learning guidelines settings seeded");
+  }
 }
 
 main()

@@ -1,7 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { AppModule } from './app.module';
 import { WinstonModule } from 'nest-winston';
 import { createWinstonConfig } from './config/winston.config';
 import compression from 'compression';
@@ -73,6 +72,8 @@ async function bootstrap() {
     winstonLogger.warn('Redis is offline. Running NestJS core app in standalone direct ingestion mode.');
   }
 
+  const { AppModule } = await import('./app.module');
+
   const app = await NestFactory.create(AppModule, {
     logger: winstonLogger,
   });
@@ -80,17 +81,37 @@ async function bootstrap() {
   // Gzip compress all responses — reduces JSON payload size by ~70-80%
   app.use(compression());
 
-  // Serve uploads directory statically (shared root uploads folder)
-  app.use('/uploads', express.static(path.join(process.cwd(), '..', '..', 'uploads')));
+  // Serve uploads directory statically
+  const uploadsBaseDir = path.join(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadsBaseDir)) {
+    fs.mkdirSync(uploadsBaseDir, { recursive: true });
+  }
+  const uploadsEventsDir = path.join(uploadsBaseDir, 'events');
+  if (!fs.existsSync(uploadsEventsDir)) {
+    fs.mkdirSync(uploadsEventsDir, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadsBaseDir));
 
-
-  const corsOrigin = process.env.CORS_ORIGIN;
-  const allowedOrigins = corsOrigin
-    ? corsOrigin.split(',')
+  const corsOrigin = process.env.CORS_ORIGIN || process.env.FRONTEND_URL;
+  const configuredOrigins = corsOrigin
+    ? corsOrigin.split(',').map((o) => o.trim())
     : ['http://localhost:3001', 'http://localhost:3002', 'http://localhost:3000'];
 
   app.enableCors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, server-to-server, SSR)
+      if (!origin) return callback(null, true);
+      if (
+        corsOrigin === '*' ||
+        configuredOrigins.includes('*') ||
+        configuredOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app') ||
+        origin.includes('localhost')
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
@@ -115,16 +136,15 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  const uploadsDir = path.join(process.cwd(), '..', '..', 'uploads', 'events');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
 
-  const port = parseInt(process.env.APP_PORT || '3000', 10);
-  await app.listen(port, '0.0.0.0');
+const port = Number(process.env.PORT || process.env.APP_PORT || 3000);
 
-  winstonLogger.log('info', `Application is running on: http://localhost:${port}`);
-  winstonLogger.log('info', `Swagger documentation: http://localhost:${port}/api/docs`);
+await app.listen(port, '0.0.0.0');
+
+winstonLogger.log('info', `Application is running at ${await app.getUrl()}`);
+winstonLogger.log('info', `Swagger documentation: ${await app.getUrl()}/api/docs`);
 }
-
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('Bootstrap failed:', err);
+  process.exit(1);
+});

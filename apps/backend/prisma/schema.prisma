@@ -1154,3 +1154,120 @@ model ChatReport {
   @@index([status])
   @@map("chat_reports")
 }
+
+enum GuidelineIcon {
+  STEP_FUNCTIONS
+  S3
+  IAM
+  CONFIG
+  CLOUDWATCH
+  QUICKSIGHT
+  COST_EXPLORER
+  APPLICATION_COMPOSER
+  LIGHTBULB
+  NONE
+}
+
+enum GuidelineThemeColor {
+  SKY
+  EMERALD
+  AMBER
+  INDIGO
+  ROSE
+  VIOLET
+  SLATE
+}
+
+model LearningGuideline {
+  id             String               @id @default(uuid())
+  title          String               @unique
+  description    String?
+  icon           GuidelineIcon
+  prominent      Boolean              @default(false)
+  prominentColor GuidelineThemeColor? @map("prominent_color")
+  isActive       Boolean              @default(true) @map("is_active")
+  orderIndex     Int                  @map("order_index")
+  isDeleted      Boolean              @default(false) @map("is_deleted")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  @@map("learning_guidelines")
+}
+
+model LearningGuidelineSettings {
+  id                String        @id @default(uuid())
+  headerIcon        GuidelineIcon @default(LIGHTBULB) @map("header_icon")
+  headerTitle       String        @map("header_title")
+  headerDescription String        @map("header_description")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  @@map("learning_guideline_settings")
+}
+
+model HomepageCoordinator {
+  id         String   @id @default(uuid())
+  name       String
+  role       String
+  department String?
+  image      String?
+  bio        String?  @db.Text
+  linkedin   String?
+  updatedAt  DateTime @updatedAt
+
+  @@map("homepage_coordinator")
+}
+
+model HomepageHero {
+  id             String   @id @default(uuid())
+  badge          String?
+  titleHighlight String?
+  subtitle       String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("homepage_hero")
+}
+
+model HomepageJourney {
+  id          String   @id @default(uuid())
+  label       String?
+  sublabel    String?
+  image       String?
+  description String?  @db.Text
+  gradient    String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("homepage_journeys")
+}
+
+model HomepageTeam {
+  id         String   @id @default(uuid())
+  name       String
+  role       String
+  department String?
+  image      String?
+  accent     String?
+  type       String   @default("core")
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("homepage_team")
+}
+
+model HomepageTestimonial {
+  id        String   @id @default(uuid())
+  name      String
+  role      String
+  rating    Int      @default(5)
+  text      String   @db.Text
+  type      String   @default("student")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("homepage_testimonials")
+}
+

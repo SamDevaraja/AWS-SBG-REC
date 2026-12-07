@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { APP_INTERCEPTOR, APP_FILTER } from '@nestjs/core';
 import configuration from '@/config/configuration';
 import { PrismaModule } from '@/database/prisma.module';
+import { MemoryCacheModule } from '@/shared/cache/memory-cache.module';
 import { TransformInterceptor } from '@/shared/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/shared/filters/http-exception.filter';
 import { PrismaExceptionFilter } from '@/shared/filters/prisma-exception.filter';
@@ -35,12 +36,14 @@ import { LeaderboardModule } from '@/modules/leaderboard/leaderboard.module';
 import { AdminModule } from '@/modules/admin/admin.module';
 import { CareerPathwaysModule } from '@/modules/career-pathways/career-pathways.module';
 import { UploadModule } from '@/modules/upload/upload.module';
+import { HomepageModule } from '@/modules/homepage/homepage.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
     ScheduleModule.forRoot(),
     PrismaModule,
+    MemoryCacheModule,
     UsersModule,
     RolesModule,
     EventsModule,
@@ -69,6 +72,7 @@ import { UploadModule } from '@/modules/upload/upload.module';
     AdminModule,
     CareerPathwaysModule,
     UploadModule,
+    HomepageModule,
   ],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: TransformInterceptor },
