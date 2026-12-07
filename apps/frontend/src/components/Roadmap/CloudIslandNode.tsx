@@ -19,19 +19,8 @@ interface CloudIslandNodeProps {
   levelIndex?: number;
 }
 
-export const CloudIslandNode: React.FC<CloudIslandNodeProps> = ({
-  id,
-  name,
-  points,
-  status,
-  iconName,
-  x,
-  y,
-  onClick,
-  index,
-  level,
-  levelIndex
-}) => {
+export const CloudIslandNode = React.forwardRef<HTMLDivElement, CloudIslandNodeProps>(
+  ({ id, name, points, status, iconName, x, y, onClick, index, level, levelIndex }, ref) => {
   // Stagger float delay for natural look
   const floatDelay = (index * 0.35) % 2;
 
@@ -41,6 +30,8 @@ export const CloudIslandNode: React.FC<CloudIslandNodeProps> = ({
 
   return (
     <div
+      ref={ref}
+      data-module-id={id}
       className={cn(
         "absolute z-25 -translate-x-1/2 -translate-y-1/2 select-none transition-all duration-300 will-change-transform",
         status !== 'locked' ? "cursor-pointer animate-float-cloud" : "cursor-default animate-float-cloud opacity-80"
@@ -117,9 +108,11 @@ export const CloudIslandNode: React.FC<CloudIslandNodeProps> = ({
           <motion.div
             className="absolute -inset-4 border border-cyan-300 rounded-full pointer-events-none animate-pulse-glow"
           />
-          <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 font-black text-[9px] px-3.5 py-0.5 rounded-full border-2 border-white tracking-widest shadow-md animate-bounce z-35 whitespace-nowrap font-outfit">
-            CURRENT
-          </div>
+          {index !== 0 && (
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-955 font-bold text-[9px] px-3 py-0.5 rounded-full border border-white tracking-wider shadow-sm animate-bounce z-35 whitespace-nowrap font-heading">
+              CURRENT
+            </div>
+          )}
         </>
       )}
 
@@ -298,4 +291,5 @@ export const CloudIslandNode: React.FC<CloudIslandNodeProps> = ({
       </div>
     </div>
   );
-};
+});
+CloudIslandNode.displayName = 'CloudIslandNode';

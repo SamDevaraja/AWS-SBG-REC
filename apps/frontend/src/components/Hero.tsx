@@ -2,15 +2,18 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 import { Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
 
-const FRAME_COUNT = 182;
+const FRAME_COUNT = 96;
 
 const DecorativeGrid = ({ 
   rows, 
   cols, 
-  dotColor = "#cbd5e1", 
+  dotColor = "#94a3b8", 
   activeDot, 
   activeColor = "#FF9900", 
+  opacity,
   style 
 }: { 
   rows: number; 
@@ -18,10 +21,11 @@ const DecorativeGrid = ({
   dotColor?: string; 
   activeDot?: { r: number; c: number }; 
   activeColor?: string; 
+  opacity?: number;
   style?: React.CSSProperties;
 }) => {
   return (
-    <div style={{ position: "absolute", pointerEvents: "none", zIndex: 1, ...style }}>
+    <div style={{ position: "absolute", pointerEvents: "none", zIndex: 2, ...style }}>
       <svg 
         width={cols * 16} 
         height={rows * 16} 
@@ -30,14 +34,17 @@ const DecorativeGrid = ({
         {Array.from({ length: rows }).map((_, r) =>
           Array.from({ length: cols }).map((_, c) => {
             const isActive = activeDot && activeDot.r === r && activeDot.c === c;
+            const isOrange = dotColor.toLowerCase().includes("ff9900");
+            const defaultOpacity = isOrange ? 0.30 : 0.42;
+            const finalOpacity = isActive ? 0.9 : (opacity !== undefined ? opacity : defaultOpacity);
             return (
               <circle
                 key={`${r}-${c}`}
                 cx={8 + c * 16}
                 cy={8 + r * 16}
-                r="1.5"
+                r={isActive ? "2.2" : "1.6"}
                 fill={isActive ? activeColor : dotColor}
-                opacity={isActive ? 0.75 : 0.28}
+                opacity={finalOpacity}
               />
             );
           })
@@ -47,22 +54,59 @@ const DecorativeGrid = ({
   );
 };
 
-export default function Hero() {
+interface HeroProps {
+  previewData?: {
+    badge: string;
+    titleHighlight: string;
+    subtitle: string;
+  };
+  forceMobile?: boolean;
+}
+
+export default function Hero({ previewData, forceMobile }: HeroProps = {}) {
+  const router = useRouter();
   const [isMobile, setIsMobile] = useState(false);
   const [windowWidth, setWindowWidth] = useState(1200);
   const [viewportHeight, setViewportHeight] = useState(800);
-  const [images, setImages] = useState<HTMLImageElement[]>([]);
-  const [loadedCount, setLoadedCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const imagesRef = useRef<(HTMLImageElement | null)[]>([]);
+  const rafIdRef = useRef<number | null>(null);
+  const lastIndexRef = useRef<number>(-1);
+  
+  const [heroData, setHeroData] = useState(previewData || {
+    badge: "Rajalakshmi Engineering College",
+    titleHighlight: "AWS SBG REC",
+    subtitle: "Learn cloud computing through structured roadmaps, industry-recognized certifications, hands-on projects, workshops, and a thriving builder community.",
+  });
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportHeightRef = useRef(800);
 
+  useEffect(() => {
+    if (previewData) {
+      setHeroData(previewData);
+    }
+  }, [previewData]);
+
+  useEffect(() => {
+    if (previewData) return;
+    let active = true;
+    api.get<any>("/homepage/hero")
+      .then((res) => {
+        if (active && res) {
+          setHeroData(res);
+        }
+      })
+      .catch((err) => {
+        // Silently use fallback default hero data
+      });
+    return () => { active = false; };
+  }, [previewData]);
+
   // Check mobile viewport size, width, and height
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 1024);
+      setIsMobile(!!forceMobile || window.innerWidth < 1024);
       setWindowWidth(window.innerWidth);
       setViewportHeight(window.innerHeight);
       viewportHeightRef.current = window.innerHeight;
@@ -70,36 +114,7 @@ export default function Hero() {
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  // Preload the 182 WebP frames
-  useEffect(() => {
-    if (isMobile) {
-      setLoading(false);
-      return;
-    }
-
-    const loadedImages: HTMLImageElement[] = [];
-    let count = 0;
-
-    for (let i = 0; i < FRAME_COUNT; i++) {
-      const img = new Image();
-      img.src = `/assets/hero-sequence/${i}.webp`;
-      
-      const handleImageLoad = () => {
-        count++;
-        setLoadedCount(count);
-        if (count === FRAME_COUNT) {
-          setImages(loadedImages);
-          setLoading(false);
-        }
-      };
-
-      img.onload = handleImageLoad;
-      img.onerror = handleImageLoad; // Count failures to avoid blocking the UI
-      loadedImages.push(img);
-    }
-  }, [isMobile]);
+  }, [forceMobile]);
 
   // Framer Motion scroll hooks mapping scroll progress to frame index
   const { scrollYProgress, scrollY } = useScroll({
@@ -107,24 +122,26 @@ export default function Hero() {
     offset: ["start start", "end end"],
   });
 
+  // Smooth, responsive spring physics for fluid, deliberate frame scrubbing
   const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 500,
-    damping: 42,
-    mass: 0.03,
-    restDelta: 0.001
+    stiffness: 240,
+    damping: 32,
+    mass: 0.08,
+    restDelta: 0.0005,
   });
 
-  // Scrub the full frame sequence from start to end of the home section scroll range (0% to 40% progress of the container)
-  const frameIndex = useTransform(smoothScroll, [0, 0.4], [0, FRAME_COUNT - 1]);
+  // Piecewise frame scrubbing: allocates extra scroll travel to the "Hi" wave pose (frames 30-70) to make it scroll slower
+  const frameIndex = useTransform(
+    smoothScroll,
+    [0, 0.16, 0.54, 0.70],
+    [0, 30, 70, FRAME_COUNT - 1]
+  );
 
-  // Translate the fixed container up exactly as the user scrolls past the home section (from 200vh to 300vh)
-  // this acts as a 100% accurate simulation of sticky positioning, pushing the Hero section out
-  // of the screen to reveal the About Us section scrolling in sync below.
-  // We use dynamic scroll mapping functions with mutable ref values to support varying viewport heights correctly.
+  // Translate the fixed container up seamlessly as user reaches the about section (from 280vh to 380vh)
   const y = useTransform(scrollY, (latestScrollY) => {
     const currentHeight = viewportHeightRef.current;
-    const startScroll = currentHeight * 2.0;
-    const endScroll = currentHeight * 3.0;
+    const startScroll = currentHeight * 2.8;
+    const endScroll = currentHeight * 3.8;
     if (latestScrollY <= startScroll) {
       return 0;
     }
@@ -134,77 +151,179 @@ export default function Hero() {
     return -(latestScrollY - startScroll);
   });
   
-  // Fade out the fixed container and disable pointer events at the very end of the scroll-up transition for high GPU performance
+  // Fade out the fixed container and disable pointer events at the very end of the scroll-up transition
   const opacity = useTransform(scrollY, (latestScrollY) => {
     const currentHeight = viewportHeightRef.current;
-    const fadeStart = currentHeight * 2.9;
-    const fadeEnd = currentHeight * 3.0;
+    const fadeStart = currentHeight * 3.65;
+    const fadeEnd = currentHeight * 3.8;
     if (latestScrollY <= fadeStart) {
       return 1;
     }
     if (latestScrollY >= fadeEnd) {
       return 0;
     }
-    const progress = (latestScrollY - fadeStart) / (currentHeight * 0.1);
+    const progress = (latestScrollY - fadeStart) / (currentHeight * 0.15);
     return 1 - progress;
   });
 
   const pointerEvents = useTransform(scrollY, (v) => {
     const currentHeight = viewportHeightRef.current;
-    return v >= currentHeight * 3.0 ? "none" as const : "auto" as const;
+    return v >= currentHeight * 3.8 ? "none" as const : "auto" as const;
   });
 
+  // Find the closest loaded frame to avoid missing renders while streaming frames
+  const getNearestLoadedImage = useCallback((targetIndex: number): HTMLImageElement | null => {
+    const list = imagesRef.current;
+    if (!list || list.length === 0) return null;
+    const clamped = Math.max(0, Math.min(FRAME_COUNT - 1, Math.round(targetIndex)));
+    if (list[clamped] && list[clamped]?.complete && list[clamped]!.naturalWidth > 0) {
+      return list[clamped];
+    }
+    for (let offset = 1; offset < FRAME_COUNT; offset++) {
+      const left = clamped - offset;
+      const right = clamped + offset;
+      if (left >= 0 && list[left] && list[left]?.complete && list[left]!.naturalWidth > 0) {
+        return list[left];
+      }
+      if (right < FRAME_COUNT && list[right] && list[right]?.complete && list[right]!.naturalWidth > 0) {
+        return list[right];
+      }
+    }
+    return null;
+  }, []);
 
-  // Paint single frame onto canvas with cropping (removing black pillars) and responsive right-alignment
-  const renderFrame = useCallback((index: number, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => {
-    const validIndex = Math.max(0, Math.min(FRAME_COUNT - 1, Math.round(index)));
-    const img = images[validIndex];
-    if (img && img.complete) {
-      const canvasWidth = canvas.width;
-      const canvasHeight = canvas.height;
+  // Paint single frame onto canvas with 4x Super-Resolution scaling, balanced symmetry, and clean background blend
+  const renderFrame = useCallback((index: number, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, forceRedraw = false) => {
+    const valid = Math.max(0, Math.min(FRAME_COUNT - 1, Math.round(index)));
+    if (!forceRedraw && valid === lastIndexRef.current) return;
+    lastIndexRef.current = valid;
+
+    const img = getNearestLoadedImage(valid);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2.5);
+      const cssWidth = window.innerWidth;
+      const cssHeight = window.innerHeight;
+      const targetWidth = Math.round(cssWidth * dpr);
+      const targetHeight = Math.round(cssHeight * dpr);
+
+      // Ensure canvas internal bitmap matches display DPI 1:1
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
+      }
       
-      // The extracted frames have black pillars on the left and right sides.
-      // We crop 10px further in (sx = 110, sw = 1060) to avoid bilinear texture filtering bleed (Cols 99 and 1180).
-      const sx = 110;
-      const sy = 0;
-      const sw = 1060;
-      const sh = 720;
+      // Reset transform and scale for high-DPI
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      // Tightly-cropped Super-Resolution image dimensions (1640 x 1440, ratio ~1.1388)
+      const imgW = img.naturalWidth;
+      const imgH = img.naturalHeight;
+      const cropRatio = imgW / imgH; // ~1.1388
       
-      const cropRatio = sw / sh; // ~1.472
+      // Right half of screen
+      const rightSectionWidth = cssWidth * 0.50;
       
-      // Fit to 98% of viewport height by default (zoomed in to fill space), and constrain to 78% of viewport width
-      let drawHeight = canvasHeight * 0.98;
+      // Prominent, balanced height (76% of viewport height, max 620px, min 420px) to eliminate empty gaps
+      let drawHeight = Math.min(Math.max(cssHeight * 0.76, 420), 620);
       let drawWidth = drawHeight * cropRatio;
       
-      const maxDrawWidth = canvasWidth * 0.78;
+      // Ensure drawWidth fits comfortably within 92% of the right half
+      const maxDrawWidth = rightSectionWidth * 0.92;
       if (drawWidth > maxDrawWidth) {
         drawWidth = maxDrawWidth;
         drawHeight = drawWidth / cropRatio;
       }
       
-      // Align to exact integer boundaries and shift slightly to the right to move the overall animation rightward
-      const roundedOffsetX = Math.round(canvasWidth - drawWidth + (canvasWidth > 1200 ? 110 : 70));
-      // Center vertically but enforce a minimum of 85px top offset to ensure the top of the globe/illustration is fully visible under the 80px fixed navbar
-      const roundedOffsetY = Math.max(85, Math.round((canvasHeight - drawHeight) / 2));
+      // Symmetrically centered in the right column
+      const shiftLeft = cssWidth > 1400 ? 35 : cssWidth > 1100 ? 20 : 10;
+      const roundedOffsetX = Math.round(cssWidth * 0.50 + (rightSectionWidth - drawWidth) / 2 - shiftLeft);
+      
+      // Vertically balanced and shifted slightly down to align with CTA buttons
+      const shiftDown = cssHeight > 800 ? 32 : 20;
+      const roundedOffsetY = Math.round((cssHeight - drawHeight) / 2 + shiftDown);
       const roundedDrawWidth = Math.round(drawWidth);
       const roundedDrawHeight = Math.round(drawHeight);
       
-      // Clear the canvas to white to blend seamlessly with the page
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
       
-      ctx.drawImage(img, sx, sy, sw, sh, roundedOffsetX, roundedOffsetY, roundedDrawWidth, roundedDrawHeight);
-
-      // Draw a white border around the image bounds to cover any bilinear edge seams or texture bleed lines
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(roundedOffsetX, roundedOffsetY, roundedDrawWidth, roundedDrawHeight);
+      // Direct 2K Super-Resolution frame draw downscaled on Retina canvas for crystal-clear quality
+      ctx.drawImage(img, 0, 0, imgW, imgH, roundedOffsetX, roundedOffsetY, roundedDrawWidth, roundedDrawHeight);
     }
-  }, [images]);
+  }, [getNearestLoadedImage]);
+
+  // Non-blocking streaming frame loader with immediate Canvas High-DPI setup
+  useEffect(() => {
+    if (isMobile || !!previewData) return;
+
+    const loadedList: (HTMLImageElement | null)[] = new Array(FRAME_COUNT).fill(null);
+    imagesRef.current = loadedList;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Immediately initialize canvas bitmap to High-DPI resolution on mount
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
+
+    const triggerRedraw = () => {
+      if (canvas && ctx) {
+        renderFrame(frameIndex.get(), ctx, canvas, true);
+      }
+    };
+
+    // 1. Immediately load frame 0 with cache-buster to render instantly on mount
+    const frame0 = new Image();
+    frame0.src = `/assets/hero-sequence/0.webp?v=opt96_1`;
+    frame0.onload = () => {
+      loadedList[0] = frame0;
+      triggerRedraw();
+    };
+    loadedList[0] = frame0;
+
+    // 2. Stream remaining frames in non-blocking background batches (low network contention)
+    let currentIndex = 1;
+    let timer: NodeJS.Timeout | null = null;
+    const BATCH_SIZE = 4;
+
+    const streamNextBatch = () => {
+      if (currentIndex >= FRAME_COUNT) return;
+      const limit = Math.min(currentIndex + BATCH_SIZE, FRAME_COUNT);
+      for (let i = currentIndex; i < limit; i++) {
+        const img = new Image();
+        img.src = `/assets/hero-sequence/${i}.webp?v=opt96_1`;
+        img.onload = () => {
+          loadedList[i] = img;
+        };
+        img.onerror = () => {
+          // ignore failures
+        };
+        loadedList[i] = img;
+      }
+      currentIndex = limit;
+      if (currentIndex < FRAME_COUNT) {
+        timer = setTimeout(streamNextBatch, 45);
+      }
+    };
+
+    timer = setTimeout(streamNextBatch, 50);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [isMobile, previewData, frameIndex, renderFrame]);
 
   // Canvas drawing effect triggered on resize and scroll index updates
   useEffect(() => {
-    if (loading || isMobile || images.length === 0) return;
+    if (isMobile) return;
     
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -212,93 +331,123 @@ export default function Hero() {
     if (!ctx) return;
     
     const handleCanvasResize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      renderFrame(frameIndex.get(), ctx, canvas);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.round(window.innerWidth * dpr);
+      canvas.height = Math.round(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      lastIndexRef.current = -1; // force redraw
+      renderFrame(frameIndex.get(), ctx, canvas, true);
     };
     
     handleCanvasResize();
     window.addEventListener("resize", handleCanvasResize);
     
     const unsubscribe = frameIndex.on("change", (latest) => {
-      requestAnimationFrame(() => {
+      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = requestAnimationFrame(() => {
         renderFrame(latest, ctx, canvas);
+        rafIdRef.current = null;
       });
     });
     
     return () => {
-      window.removeEventListener("resize", handleCanvasResize);
       unsubscribe();
+      window.removeEventListener("resize", handleCanvasResize);
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
     };
-  }, [loading, isMobile, images, frameIndex, renderFrame]);
+  }, [isMobile, frameIndex, renderFrame]);
 
-  // Render a clean loading progress screen while caching frames on desktop
-  if (loading && !isMobile) {
-    return (
-      <div
-        style={{
-          width: "100vw",
-          height: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "#05111f",
-          color: "#ffffff",
-          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-          gap: "20px",
-        }}
-      >
-        <div style={{ position: "relative", width: "80px", height: "80px" }}>
-          <div
-            style={{
-              width: "100%",
-              height: "100%",
-              borderRadius: "50%",
-              border: "3px solid rgba(255, 153, 0, 0.1)",
-              borderTopColor: "#FF9900",
-              animation: "spin 1s linear infinite",
-            }}
-          />
-          <style>{`
-            @keyframes spin {
-              0% { transform: rotate(0deg); }
-              100% { transform: rotate(360deg); }
-            }
-          `}</style>
-        </div>
-        <div style={{ textAlign: "center" }}>
-          <h3 style={{ margin: "0 0 6px 0", fontWeight: 700, fontSize: "16px", color: "#E2E8F0" }}>
-            Assembling Cloud Environment...
-          </h3>
-          <span style={{ fontSize: "14px", color: "#FF9900", fontWeight: 800 }}>
-            {Math.round((loadedCount / FRAME_COUNT) * 100)}%
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  // Mobile Fallback: Standard layout with grid background
+  // Mobile View: Clean responsive layout with single static image fallback
   if (isMobile) {
     return (
       <section
         id="home"
         style={{
-          width: "100vw",
-          minHeight: "100vh",
+          width: "100%",
+          minHeight: previewData ? "400px" : "100vh",
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "transparent",
+          backgroundColor: "#ffffff",
           position: "relative",
           overflow: "hidden",
-          padding: "100px 16px 60px",
+          padding: previewData ? "20px 12px" : "80px 20px 32px",
+          boxSizing: "border-box",
           zIndex: 2,
         }}
       >
+        {/* Technical Grid Pattern Overlay */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: `
+              linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px)
+            `,
+            backgroundSize: "36px 36px",
+            maskImage: "radial-gradient(circle at center, black 50%, transparent 95%)",
+            WebkitMaskImage: "radial-gradient(circle at center, black 50%, transparent 95%)",
+            zIndex: 1,
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* Decorative Grid Ornaments for Mobile */}
+        {!previewData && (
+          <>
+            <DecorativeGrid rows={3} cols={4} style={{ top: "35px", left: "2%" }} />
+            <DecorativeGrid rows={4} cols={3} dotColor="#FF9900" opacity={0.25} style={{ bottom: "60px", right: "3%" }} />
+
+            {/* Top Right Circuit Graphic - Scaled for Mobile */}
+            <div 
+              style={{ 
+                position: "absolute",
+                top: "35px", 
+                right: "0px",
+                width: "100px",
+                zIndex: 10,
+                pointerEvents: "none",
+              }}
+            >
+              <svg 
+                viewBox="0 0 240 70" 
+                width="100%" 
+                height="auto" 
+                style={{ 
+                  opacity: 0.95,
+                  display: "block"
+                }}
+              >
+                <path 
+                  d="M 100 20 L 125 40 L 165 40 L 190 20 L 240 20" 
+                  stroke="#475569" 
+                  strokeWidth="1.0"
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                  fill="none" 
+                />
+                <path 
+                  d="M 180 50 a 6 6 0 0 1 3 -11 a 9 9 0 0 1 15 -3 a 6 6 0 0 1 9 5 a 5 5 0 0 1 1 9 z" 
+                  stroke="#cbd5e1" 
+                  strokeWidth="1.0" 
+                  fill="#ffffff" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                />
+                <circle cx="100" cy="20" r="1.8" fill="#0f172a" />
+                <rect x="142" y="37" width="6" height="6" transform="rotate(45 145 40)" fill="#FF9900" stroke="#475569" strokeWidth="1.0" rx="1" />
+                <circle cx="145" cy="40" r="1.0" fill="#ffffff" />
+              </svg>
+            </div>
+          </>
+        )}
+
         {/* Premium Gradient Blobs */}
         <div
           style={{
@@ -329,135 +478,166 @@ export default function Hero() {
           }}
         />
 
-        {/* Main Container */}
+        {/* Main Container - Balanced Vertical Stack */}
         <div
           style={{
             width: "100%",
-            maxWidth: "1340px",
+            maxWidth: "520px",
             margin: "0 auto",
-            height: "auto",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
             position: "relative",
             zIndex: 10,
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
           }}
         >
-          {/* Centered Content */}
-          <div
+          {/* Main Title */}
+          <h1
             style={{
-              width: "100%",
-              maxWidth: "800px",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
-              zIndex: 20,
+              fontSize: previewData ? "20px" : "clamp(25px, 6.2vw, 36px)",
+              lineHeight: 1.18,
+              fontWeight: 800,
+              color: "#0F172A",
+              letterSpacing: "-0.02em",
+              marginBottom: "10px",
+              fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
             }}
           >
-            {/* Main Title */}
-            <h1
-              style={{
-                fontSize: "36px",
-                lineHeight: 1.15,
-                fontWeight: 800,
-                color: "#0F172A",
-                letterSpacing: "-0.01em",
-                marginBottom: "16px",
-                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-              }}
-            >
-              Build Your Cloud Future
-              <br />
-              With <span style={{ color: "#FF9900", fontWeight: 800 }}>AWS SBG REC</span>
-            </h1>
+            Build Your Cloud Future
+            <br />
+            With <span style={{ color: "#FF9900", fontWeight: 800 }}>{heroData.titleHighlight}</span>
+          </h1>
 
-            <p
-              style={{
-                fontSize: "16px",
-                lineHeight: 1.6,
-                color: "#475569",
-                fontWeight: 500,
-                marginBottom: "32px",
-                maxWidth: "680px",
-                margin: "0 auto 32px auto",
-                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-              }}
-            >
-              Learn cloud computing through structured roadmaps,<br /> industry-recognized certifications, hands-on projects,<br /> workshops, and a thriving builder community.
-            </p>
+          {/* Subtitle */}
+          <p
+            style={{
+              fontSize: previewData ? "12px" : "clamp(13px, 3.4vw, 15px)",
+              lineHeight: 1.5,
+              color: "#475569",
+              fontWeight: 500,
+              maxWidth: "460px",
+              margin: "0 auto 16px auto",
+              fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            }}
+          >
+            {heroData.subtitle}
+          </p>
 
-            {/* Buttons */}
-            <div
+          {/* Action Buttons */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "12px",
+              width: "100%",
+              maxWidth: "380px",
+              margin: "0 auto 20px auto",
+            }}
+          >
+            {/* Join Community button */}
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => router.push("/signup")}
               style={{
+                flex: "1 1 0",
+                height: "48px",
+                padding: "0 18px",
+                background: "linear-gradient(180deg, #FF9900 0%, #FF8800 100%)",
+                color: "#ffffff",
+                border: "none",
+                fontWeight: 700,
+                fontSize: "14px",
+                cursor: "pointer",
+                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                borderRadius: "12px",
+                boxShadow: "0 4px 14px rgba(255, 153, 0, 0.28)",
+                outline: "none",
+                whiteSpace: "nowrap",
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "24px",
-                width: "100%",
               }}
             >
-              {/* Join Community slanted orange button */}
-              <button
-                style={{
-                  width: "100%",
-                  padding: "16px 36px",
-                  background: "#FF9900",
-                  color: "#ffffff",
-                  border: "none",
-                  fontWeight: 700,
-                  fontSize: "18px",
-                  cursor: "pointer",
-                  fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-                  borderRadius: "12px",
-                  boxShadow: "none",
-                  outline: "none",
-                }}
-              >
-                <span>Join Community</span>
-              </button>
+              Join Community
+            </motion.button>
 
-              {/* Explore Roadmap button */}
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
+            {/* Explore Roadmap button */}
+            <motion.button
+              onClick={() => router.push("/login")}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              style={{
+                flex: "1 1 0",
+                height: "48px",
+                background: "#ffffff",
+                border: "1.5px solid rgba(226, 232, 240, 0.95)",
+                color: "#0F172A",
+                fontSize: "13.5px",
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                padding: "0 16px",
+                borderRadius: "12px",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                outline: "none",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <div
                 style={{
-                  width: "100%",
-                  background: "transparent",
-                  border: "none",
-                  color: "#0F172A",
-                  fontSize: "18px",
-                  fontWeight: 700,
-                  cursor: "pointer",
+                  width: "24px",
+                  height: "24px",
+                  borderRadius: "50%",
+                  border: "1.5px solid #FF9900",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "12px",
-                  padding: "10px 16px",
-                  fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-                  outline: "none",
+                  color: "#FF9900",
+                  backgroundColor: "rgba(255, 153, 0, 0.08)",
+                  flexShrink: 0,
                 }}
               >
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "50%",
-                    border: "2px solid #FF9900",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#FF9900",
-                    backgroundColor: "rgba(255, 153, 0, 0.03)",
-                  }}
-                >
-                  <Play size={18} fill="#FF9900" style={{ marginLeft: "4px" }} />
-                </div>
-                Explore Roadmap
-              </motion.button>
-            </div>
+                <Play size={10} fill="#FF9900" style={{ marginLeft: "2px" }} />
+              </div>
+              Explore Roadmap
+            </motion.button>
           </div>
+
+          {/* Character Illustration - Cleanly scaled and positioned */}
+          {!previewData && (
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+              style={{
+                width: "100%",
+                maxWidth: "330px",
+                position: "relative",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <img
+                src="/assets/hero-mobile-last.webp?v=last_pose_v1"
+                alt="AWS SBG REC Student Builder"
+                style={{
+                  width: "100%",
+                  height: "auto",
+                  display: "block",
+                  filter: "drop-shadow(0 12px 24px rgba(0, 0, 0, 0.05))",
+                }}
+              />
+            </motion.div>
+          )}
         </div>
       </section>
     );
@@ -470,113 +650,122 @@ export default function Hero() {
       ref={containerRef}
       style={{
         position: "relative",
-        height: "300vh", // scrolling track
+        height: previewData ? "450px" : "380vh", // scrolling track
         width: "100%",
       }}
     >
       <motion.div
         style={{
-          position: "fixed",
+          position: previewData ? "absolute" : "fixed",
           top: 0,
           left: 0,
           right: 0,
-          height: "100vh",
+          bottom: previewData ? 0 : undefined,
+          height: previewData ? "100%" : "100vh",
           overflow: "hidden",
           backgroundColor: "#ffffff", // Solid white background to serve as the backdrop for multiply blending
-          opacity,
-          y,
-          pointerEvents,
+          opacity: previewData ? 1 : opacity,
+          y: previewData ? 0 : y,
+          pointerEvents: previewData ? "auto" : pointerEvents,
           zIndex: 5,
         }}
       >
         {/* Top Right Circuit Graphic - Positioned under the navbar Join Us button */}
-        <div 
-          style={{ 
-            position: "absolute",
-            top: "80px", 
-            right: 0,
-            width: "240px",
-            zIndex: 10,
-            pointerEvents: "none",
-          }}
-        >
-          <svg 
-            viewBox="0 0 240 70" 
-            width="100%" 
-            height="auto" 
+        {!previewData && (
+          <div 
             style={{ 
-              opacity: 0.95,
-              display: "block"
+              position: "absolute",
+              top: "80px", 
+              right: 0,
+              width: "240px",
+              zIndex: 10,
+              pointerEvents: "none",
             }}
           >
-            {/* Circuit Line */}
-            <path 
-              d="M 100 20 L 125 40 L 165 40 L 190 20 L 240 20" 
-              stroke="#475569" 
-              strokeWidth="1.0"
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              fill="none" 
-            />
+            <svg 
+              viewBox="0 0 240 70" 
+              width="100%" 
+              height="auto" 
+              style={{ 
+                opacity: 0.95,
+                display: "block"
+              }}
+            >
+              {/* Circuit Line */}
+              <path 
+                d="M 100 20 L 125 40 L 165 40 L 190 20 L 240 20" 
+                stroke="#475569" 
+                strokeWidth="1.0" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                fill="none" 
+              />
 
-            {/* Floating Cloud Outline */}
-            <path 
-              d="M 180 50 a 6 6 0 0 1 3 -11 a 9 9 0 0 1 15 -3 a 6 6 0 0 1 9 5 a 5 5 0 0 1 1 9 z" 
-              stroke="#cbd5e1" 
-              strokeWidth="1.0" 
-              fill="#ffffff" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-            />
+              {/* Floating Cloud Outline */}
+              <path 
+                d="M 180 50 a 6 6 0 0 1 3 -11 a 9 9 0 0 1 15 -3 a 6 6 0 0 1 9 5 a 5 5 0 0 1 1 9 z" 
+                stroke="#cbd5e1" 
+                strokeWidth="1.0" 
+                fill="#ffffff" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+              />
 
-            {/* Starting Terminal Dot */}
-            <circle cx="100" cy="20" r="1.8" fill="#0f172a" />
+              {/* Starting Terminal Dot */}
+              <circle cx="100" cy="20" r="1.8" fill="#0f172a" />
 
-            {/* Node (Orange Diamond) */}
-            <rect x="142" y="37" width="6" height="6" transform="rotate(45 145 40)" fill="#FF9900" stroke="#475569" strokeWidth="1.0" rx="1" />
-            <circle cx="145" cy="40" r="1.0" fill="#ffffff" />
-          </svg>
-        </div>
+              {/* Node (Orange Diamond) */}
+              <rect x="142" y="37" width="6" height="6" transform="rotate(45 145 40)" fill="#FF9900" stroke="#475569" strokeWidth="1.0" rx="1" />
+              <circle cx="145" cy="40" r="1.0" fill="#ffffff" />
+            </svg>
+          </div>
+        )}
 
-        {/* Radial-Masked Grid Background Pattern inside the same stacking context */}
+        {/* Radial-Masked Grid Background Pattern */}
         <div
           style={{
             position: "absolute",
             inset: 0,
             backgroundImage: `
-              linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px)
+              linear-gradient(to right, rgba(15, 23, 42, 0.02) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(15, 23, 42, 0.02) 1px, transparent 1px)
             `,
             backgroundSize: "40px 40px",
-            maskImage: "radial-gradient(ellipse at center, black 40%, transparent 80%)",
-            WebkitMaskImage: "radial-gradient(ellipse at center, black 40%, transparent 80%)",
+            maskImage: "radial-gradient(ellipse at center, black 50%, transparent 85%)",
+            WebkitMaskImage: "radial-gradient(ellipse at center, black 50%, transparent 85%)",
             zIndex: 0,
             pointerEvents: "none",
           }}
         />
 
         {/* Decorative Grid Ornaments */}
-        <DecorativeGrid rows={3} cols={5} activeDot={{ r: 0, c: 3 }} style={{ top: "14vh", left: "6%" }} />
-        <DecorativeGrid rows={6} cols={3} dotColor="#FF9900" style={{ top: "48vh", left: "3%" }} />
-        <DecorativeGrid rows={4} cols={4} activeDot={{ r: 2, c: 1 }} style={{ top: "16vh", right: "26%" }} />
-        <DecorativeGrid rows={5} cols={3} dotColor="#FF9900" style={{ top: "52vh", right: "4%" }} />
-        <DecorativeGrid rows={3} cols={6} style={{ bottom: "24vh", left: "8%" }} />
-        {/* Center Blank Space Fillers */}
-        <DecorativeGrid rows={5} cols={3} dotColor="#FF9900" style={{ top: "40vh", left: "46%" }} />
+        {!previewData && (
+          <>
+            <DecorativeGrid rows={3} cols={5} activeDot={{ r: 0, c: 3 }} style={{ top: "14vh", left: "6%" }} />
+            <DecorativeGrid rows={6} cols={3} dotColor="#FF9900" style={{ top: "48vh", left: "3%" }} />
+            <DecorativeGrid rows={4} cols={4} activeDot={{ r: 2, c: 1 }} style={{ top: "16vh", right: "26%" }} />
+            <DecorativeGrid rows={5} cols={3} dotColor="#FF9900" style={{ top: "52vh", right: "4%" }} />
+            <DecorativeGrid rows={3} cols={6} style={{ bottom: "24vh", left: "8%" }} />
+            {/* Center Blank Space Fillers */}
+            <DecorativeGrid rows={5} cols={3} dotColor="#FF9900" style={{ top: "40vh", left: "46%" }} />
+          </>
+        )}
 
         {/* Canvas Background Frame Playback */}
-        <canvas
-          ref={canvasRef}
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            zIndex: 1,
-            pointerEvents: "none",
-            mixBlendMode: "multiply", // Blends frame white background with the grid pattern underneath
-          }}
-        />
+        {!previewData && (
+          <canvas
+            ref={canvasRef}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              zIndex: 1,
+              pointerEvents: "none",
+              mixBlendMode: "multiply", // Multiplies frame white background seamlessly with the grid and tech pattern
+            }}
+          />
+        )}
 
         {/* Content Overlay */}
         <div
@@ -599,7 +788,7 @@ export default function Hero() {
               flexDirection: "column",
               justifyContent: "center", // Vertically center the text content wrapper
               alignItems: "center",     // Horizontally center the text content wrapper
-              paddingLeft: "40px",
+              paddingLeft: "clamp(30px, 4vw, 60px)",
               paddingRight: "20px",
               boxSizing: "border-box",
               position: "relative",
@@ -609,7 +798,7 @@ export default function Hero() {
             <div
               style={{
                 width: "100%",
-                maxWidth: windowWidth > 1280 ? "560px" : windowWidth > 1100 ? "480px" : "400px",
+                maxWidth: previewData ? "100%" : (windowWidth > 1400 ? "600px" : windowWidth > 1200 ? "540px" : "460px"),
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "flex-start",    // Left-aligned items
@@ -620,12 +809,12 @@ export default function Hero() {
             {/* Main Title */}
             <h1
               style={{
-                fontSize: "clamp(36px, 4.0vw, 54px)",
-                lineHeight: 1.15,
+                fontSize: previewData ? "26px" : "clamp(36px, 4.0vw, 54px)",
+                lineHeight: previewData ? 1.25 : 1.15,
                 fontWeight: 800,
                 color: "#0F172A",
                 letterSpacing: "-0.015em",
-                marginBottom: "20px",
+                marginBottom: previewData ? "10px" : "20px",
                 fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                 textShadow: "0 2px 20px rgba(255, 255, 255, 0.85)",
               }}
@@ -634,23 +823,23 @@ export default function Hero() {
               <br />
               Cloud Future
               <br />
-              With <span style={{ color: "#FF9900", fontWeight: 800 }}>AWS SBG REC</span>
+              With <span style={{ color: "#E68A00", fontWeight: 800 }}>{heroData.titleHighlight}</span>
             </h1>
 
             <p
               style={{
-                fontSize: "clamp(15px, 1.3vw, 18px)",
-                lineHeight: 1.6,
+                fontSize: previewData ? "13px" : "clamp(15px, 1.3vw, 18px)",
+                lineHeight: previewData ? 1.5 : 1.6,
                 color: "#334155",
                 fontWeight: 600,
-                marginBottom: "40px",
+                marginBottom: previewData ? "16px" : "40px",
                 maxWidth: "680px",
-                margin: "0 0 40px 0",
+                margin: previewData ? "0 0 16px 0" : "0 0 40px 0",
                 fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                 textShadow: "0 1px 12px rgba(255, 255, 255, 0.85)",
               }}
             >
-              Learn cloud computing through structured roadmaps,<br /> industry-recognized certifications, hands-on projects,<br /> workshops, and a thriving builder community.
+              {heroData.subtitle}
             </p>
 
             {/* Buttons */}
@@ -660,20 +849,21 @@ export default function Hero() {
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "flex-start",
-                gap: "24px",
+                gap: previewData ? "16px" : "24px",
                 width: "auto",
               }}
             >
               {/* Join Community slanted orange button */}
               <button
+                onClick={() => router.push("/signup")}
                 style={{
                   width: "auto",
-                  padding: "15px 36px",
+                  padding: previewData ? "10px 24px" : "15px 36px",
                   background: "#FF9900",
                   color: "#ffffff",
                   border: "none",
                   fontWeight: 700,
-                  fontSize: "17px",
+                  fontSize: previewData ? "14px" : "17px",
                   cursor: "pointer",
                   fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                   transform: "skewX(-20deg) scale(1)",
@@ -698,6 +888,7 @@ export default function Hero() {
 
               {/* Explore Roadmap button */}
               <motion.button
+                onClick={() => router.push("/login")}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 style={{
@@ -705,13 +896,13 @@ export default function Hero() {
                   background: "transparent",
                   border: "none",
                   color: "#0F172A",
-                  fontSize: "17px",
+                  fontSize: previewData ? "14px" : "17px",
                   fontWeight: 700,
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "11px",
+                  gap: previewData ? "8px" : "11px",
                   padding: "10px 16px",
                   fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                   outline: "none",
@@ -719,8 +910,8 @@ export default function Hero() {
               >
                 <div
                   style={{
-                    width: "48px",
-                    height: "48px",
+                    width: previewData ? "36px" : "48px",
+                    height: previewData ? "36px" : "48px",
                     borderRadius: "50%",
                     border: "2px solid #FF9900",
                     display: "flex",
@@ -731,7 +922,7 @@ export default function Hero() {
                     transition: "all 0.2s ease",
                   }}
                 >
-                  <Play size={16} fill="#FF9900" style={{ marginLeft: "4px" }} />
+                  <Play size={previewData ? 12 : 16} fill="#FF9900" style={{ marginLeft: "4px" }} />
                 </div>
                 Explore Roadmap
               </motion.button>
@@ -739,16 +930,17 @@ export default function Hero() {
             </div> {/* closes Left-Aligned Content Wrapper */}
 
             {/* Bottom Left Circuit Graphic */}
-            <div 
-              style={{ 
-                position: "absolute",
-                bottom: "5vh",
-                left: "40px",
-                width: "100%", 
-                maxWidth: "320px",
-                zIndex: 10,
-              }}
-            >
+            {!previewData && (
+              <div 
+                style={{ 
+                  position: "absolute",
+                  bottom: "5vh",
+                  left: "40px",
+                  width: "100%", 
+                  maxWidth: "320px",
+                  zIndex: 10,
+                }}
+              >
               <svg 
                 viewBox="0 0 500 130" 
                 width="100%" 
@@ -809,7 +1001,37 @@ export default function Hero() {
                 <circle cx="410" cy="45" r="1.8" fill="#0f172a" />
               </svg>
             </div>
-          </div> {/* closes 50% Left Half Container */}
+          )}
+        </div> {/* closes 50% Left Half Container */}
+
+        {/* Right half container for illustration (only in previewData mode) */}
+        {previewData && (
+          <div
+            style={{
+              width: "50%",
+              height: "100%",
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              paddingRight: "30px",
+              overflow: "hidden",
+            }}
+          >
+            <img
+              src="/assets/hero-sequence/0.webp"
+              alt="AWS SBG REC Preview"
+              style={{
+                maxHeight: "85%",
+                maxWidth: "90%",
+                objectFit: "contain",
+                objectPosition: "center right",
+                mixBlendMode: "multiply",
+                pointerEvents: "none",
+              }}
+            />
+          </div>
+        )}
       </div> {/* closes Content Overlay */}
       </motion.div>
     </div>

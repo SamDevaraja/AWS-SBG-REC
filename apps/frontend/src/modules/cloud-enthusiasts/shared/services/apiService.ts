@@ -1,4 +1,4 @@
-import { Event, DynamicFormField, Registration, Ticket } from '../types';
+import type { Event, DynamicFormField, Registration, Ticket } from '../types';
 
 export interface RegisterPayload {
   fullName: string;
@@ -6,12 +6,42 @@ export interface RegisterPayload {
   department: string;
   email: string;
   responses: Record<string, string>;
+  onSpot?: boolean;
 }
 
 // ── Mapper Functions ─────────────────────────────────────────────────────────
 
 function mapBackendEventToFrontend(e: any): Event {
   if (!e) return e;
+
+  let isPast = false;
+  if (e.date) {
+    const eventDate = new Date(e.date);
+    if (!isNaN(eventDate.getTime())) {
+      if (e.time) {
+        const timeMatch = String(e.time).match(/(\d+):(\d+)\s*(AM|PM)?/i);
+        if (timeMatch) {
+          let hours = parseInt(timeMatch[1], 10);
+          const minutes = parseInt(timeMatch[2], 10);
+          const period = timeMatch[3]?.toUpperCase();
+          if (period === 'PM' && hours < 12) hours += 12;
+          if (period === 'AM' && hours === 12) hours = 0;
+          eventDate.setHours(hours, minutes, 0, 0);
+        } else {
+          eventDate.setHours(23, 59, 59, 999);
+        }
+      } else {
+        eventDate.setHours(23, 59, 59, 999);
+      }
+      isPast = eventDate.getTime() < Date.now();
+    }
+  }
+
+  const isExplicitlyActive = e.status === 'REGISTRATION_OPEN' || e.status === 'PUBLISHED' || e.status === 'ONGOING' || e.status === 'Ongoing';
+  const isExplicitlyEnded = e.status === 'COMPLETED' || e.status === 'ARCHIVED' || e.status === 'Ended';
+  const isEnded = isExplicitlyEnded || isPast;
+  const isOngoing = !isEnded && (e.status === 'ONGOING' || e.status === 'Ongoing');
+
   return {
     event_id: e.id,
     title: e.title,
@@ -25,8 +55,15 @@ function mapBackendEventToFrontend(e: any): Event {
     start_datetime: e.date || '',
     end_datetime: e.endDatetime || '',
     registration_deadline: e.registrationDeadline || '',
-    event_status: e.status === 'COMPLETED' || e.status === 'ARCHIVED' || e.status === 'Ended' ? 'Ended' : (e.status === 'ONGOING' || e.status === 'Ongoing' ? 'Ongoing' : 'Upcoming'),
-    registered: e._count?.registrations || e.registered || 0,
+    event_status: isEnded ? 'Ended' : (isOngoing ? 'Ongoing' : 'Upcoming'),
+    registered:
+      e.registeredCount ??
+      e.attendeeCount ??
+      e.registered ??
+      e._count?.registrations ??
+      (Array.isArray(e.registrations)
+        ? e.registrations.filter((r: any) => r && r.status !== 'CANCELLED').length
+        : 0),
     created_at: e.createdAt || '',
     updated_at: e.updatedAt || '',
     agenda: e.agendaJson || e.agenda || [],
@@ -37,6 +74,8 @@ function mapBackendEventToFrontend(e: any): Event {
       avatar_url: s.photo || s.avatar_url,
       linkedin_url: s.linkedinUrl || s.linkedin_url || '',
     })),
+    registration_form_type: e.registrationFormType,
+    onSpotEnabled: e.onSpotEnabled || false,
   };
 }
 
@@ -98,9 +137,10 @@ export const apiService = {
     availability?: string;
   }): Promise<Event[]> {
     const params = new URLSearchParams();
+    params.append('limit', '100');
     if (filters?.search) params.append('search', filters.search);
-    if (filters?.category) params.append('category', filters.category);
-    if (filters?.availability) params.append('availability', filters.availability);
+    if (filters?.category && filters.category !== 'All') params.append('category', filters.category);
+    if (filters?.availability && filters.availability !== 'All') params.append('availability', filters.availability);
 
     try {
       const res = await fetch(`/api/events?${params.toString()}`);
@@ -114,9 +154,12 @@ export const apiService = {
       }
       const data = await res.json();
       
-      // Extract events array and map to frontend snake_case schema
+      // Extract events array, filter out DRAFT events for public view, and map
       const rawEvents = data.data?.data || data.data || [];
-      return Array.isArray(rawEvents) ? rawEvents.map(mapBackendEventToFrontend) : [];
+      const publicEvents = Array.isArray(rawEvents)
+        ? rawEvents.filter((ev: any) => ev.status !== 'DRAFT')
+        : [];
+      return publicEvents.map(mapBackendEventToFrontend);
     } catch (err) {
       console.error('[apiService.getEvents] Exception caught during fetch:', err);
       throw err;
@@ -174,6 +217,8 @@ export const apiService = {
         }
       }
 
+      let dbTickets: Ticket[] = [];
+
       if (loggedInUser && loggedInUser.id) {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
@@ -188,28 +233,43 @@ export const apiService = {
           // Extract data array from PaginatedResponseDto wrapped in success wrapper
           const backendData = resJson.data?.data || resJson.data || [];
           const ticketsArray = Array.isArray(backendData) ? backendData : [];
-          return ticketsArray.map(mapBackendTicketToFrontend);
+          dbTickets = ticketsArray.map(mapBackendTicketToFrontend);
         } else {
           console.warn('[apiService.getMyTickets] Backend fetch failed, falling back to local storage.');
         }
       }
 
-      // Fallback: For guests or when backend fetch fails, rely on local storage
+      // Read local storage tickets
       const rawTickets = typeof window !== 'undefined' ? (localStorage.getItem('cloud_enthusiasts_tickets') || localStorage.getItem('aws_sgb_rec_tickets')) : null;
       const localTickets = rawTickets ? JSON.parse(rawTickets) : [];
-      return localTickets.map((t: any) => ({
-        ticket_id: t.ticketId,
-        registration_id: t.regId,
-        event_id: t.eventId,
-        ticket_status: 'Ticket Available',
-        ticket_code: t.ticketId.split('-')[0].toUpperCase(),
-        event_title: t.eventTitle,
-        event_date: t.date,
-        event_time: t.time,
-        user_name: t.name,
-        user_email: t.email,
-        qr_code_url: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${t.ticketId}`,
+      const formattedLocalTickets: Ticket[] = localTickets.map((t: any) => ({
+        ticket_id: t.ticketId || t.ticket_id,
+        registration_id: t.regId || t.registration_id,
+        event_id: t.eventId || t.event_id,
+        ticket_status: t.ticket_status || 'Ticket Available',
+        ticket_code: t.ticketCode || t.ticket_code || (t.ticketId || '').split('-')[0].toUpperCase(),
+        event_title: t.eventTitle || t.event_title,
+        event_date: t.date || t.event_date,
+        event_time: t.time || t.event_time,
+        user_name: t.name || t.user_name,
+        user_email: t.email || t.user_email,
+        qr_code_url: t.qrCodeUrl || t.qr_code_url || `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${t.ticketId}`,
       }));
+
+      // Combine both lists, prioritizing database records
+      const combinedMap = new Map<string, Ticket>();
+      
+      // Add local tickets first
+      formattedLocalTickets.forEach(t => {
+        if (t.ticket_id) combinedMap.set(t.ticket_id, t);
+      });
+      
+      // Overwrite/add database tickets (since they are more authoritative)
+      dbTickets.forEach(t => {
+        if (t.ticket_id) combinedMap.set(t.ticket_id, t);
+      });
+
+      return Array.from(combinedMap.values());
     } catch (error) {
       console.error('Failed to get tickets:', error);
       return [];
@@ -224,6 +284,13 @@ export const apiService = {
     error?: string;
   }> {
     const res = await fetch(`/api/tickets/${ticketId}`);
+    if (res.status === 404) {
+      return {
+        success: false,
+        status: 'Invalid Ticket',
+        error: 'Ticket not found in the database.'
+      };
+    }
     if (!res.ok) throw new Error('Failed to verify ticket');
     const data = await res.json();
     

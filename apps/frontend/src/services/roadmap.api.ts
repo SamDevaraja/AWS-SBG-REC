@@ -265,6 +265,8 @@ export const progressService = {
     const res = await apiClient.get<any>(`/roadmap/modules/${moduleId}/quiz/review`);
     return res.data;
   },
+
+  
 };
 
 // ============================================================================
@@ -329,6 +331,11 @@ export const learningService = {
 
   getContinueModule: async (): Promise<{ module: LearningModuleSummary & { topicSlug: string; topicName: string } | null }> => {
     const res = await apiClient.get<{ module: (LearningModuleSummary & { topicSlug: string; topicName: string }) | null }>('/roadmap/learning/continue');
+    return res.data;
+  },
+
+  getGuidelines: async (): Promise<any[]> => {
+    const res = await apiClient.get<any[]>('/roadmap/guidelines');
     return res.data;
   },
 };
@@ -402,6 +409,7 @@ export interface LearnerSummary {
   role: string;
   xp: number;
   currentTopic: string | null;
+  currentTopicNumber: number | null;
   currentLevel: string | null;
   currentModuleName: string | null;
   currentModuleOrder: number | null;

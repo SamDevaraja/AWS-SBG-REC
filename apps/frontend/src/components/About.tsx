@@ -84,12 +84,17 @@ export default function About() {
                 width: "100%",
               }}
             >
-              {/* Dot Grid Background */}
+              {/* Black Doodle Background Pattern */}
               <div style={{
                 position: "absolute",
                 inset: 0,
-                backgroundImage: "radial-gradient(rgba(35, 47, 62, 0.025) 1.2px, transparent 1.2px)",
-                backgroundSize: "20px 20px",
+                backgroundImage: `
+                  linear-gradient(to bottom, rgba(6, 12, 23, 0.85) 0%, rgba(6, 12, 23, 0.75) 50%, rgba(6, 12, 23, 0.88) 100%),
+                  url('/images/crew_doodle_black_bg.png')
+                `,
+                backgroundSize: "450px auto",
+                backgroundRepeat: "repeat",
+                backgroundPosition: "center",
                 pointerEvents: "none",
                 zIndex: 1,
               }} />
@@ -167,8 +172,8 @@ export default function About() {
               <h2
                 style={{
                   fontSize: "clamp(2rem, 3.5vw, 2.5rem)",
-                  fontWeight: 900,
-                  color: "#232F3E",
+                  fontWeight: 800,
+                  color: "#FFFFFF",
                   lineHeight: 1.2,
                   margin: 0,
                   letterSpacing: "-0.03em",
@@ -196,25 +201,29 @@ export default function About() {
                 }}
               >
                 <p
+                  className="about-mission-text"
                   style={{
-                    fontSize: "15px",
-                    color: "#475569",
-                    lineHeight: 1.8,
+                    fontSize: "15.5px",
+                    color: "#CBD5E1",
+                    lineHeight: 1.75,
                     margin: 0,
                     fontWeight: 500,
                     textAlign: "center",
+                    textShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
                   }}
                 >
-                  AWS Student Builders Group REC is a student-driven cloud community at Rajalakshmi Engineering College dedicated to learning, building, and innovating with Amazon Web Services. We bring together aspiring developers, cloud enthusiasts, and future technology leaders to explore modern cloud technologies through practical experiences and collaborative learning.
+                  AWS Student Builder Group REC is a student-driven cloud community at Rajalakshmi Engineering College dedicated to learning, building, and innovating with Amazon Web Services. We bring together aspiring developers, cloud enthusiasts, and future technology leaders to explore modern cloud technologies through practical experiences and collaborative learning.
                 </p>
                 <p
+                  className="about-mission-text"
                   style={{
-                    fontSize: "15px",
-                    color: "#475569",
-                    lineHeight: 1.8,
+                    fontSize: "15.5px",
+                    color: "#CBD5E1",
+                    lineHeight: 1.75,
                     margin: 0,
                     fontWeight: 500,
                     textAlign: "center",
+                    textShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
                   }}
                 >
                   By combining technical knowledge with hands-on implementation, we help students transform ideas into real-world solutions while preparing them for the rapidly evolving technology industry.

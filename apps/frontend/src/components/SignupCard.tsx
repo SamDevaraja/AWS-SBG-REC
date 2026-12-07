@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { 
-  User, 
-  Mail, 
-  Lock, 
-  ArrowRight, 
-  CheckCircle2, 
-  Circle 
+import {
+  User,
+  Mail,
+  Lock,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Circle
 } from "lucide-react";
 import { InputField } from "./InputField";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,7 @@ export const SignupCard = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Check if all validations are met
     const allValid = Object.values(validations).every(v => v === true);
     if (!allValid || !passwordsMatch) {
@@ -122,19 +123,32 @@ export const SignupCard = () => {
   ] as const;
 
   return (
-    <div className="relative z-10 w-full max-w-[460px] bg-white/85 backdrop-blur-md border border-slate-300 rounded-2xl p-8 sm:p-10">
-      {/* Header Bar Section */}
-      <div className="flex flex-col items-start text-left mb-5 w-full">
-        <h1 className="text-slate-900 text-3xl font-bold tracking-tight mb-1.5 font-display auth-card-heading">
+    <div className="relative z-10 w-full max-w-[440px] lg:max-w-[460px] bg-white/90 backdrop-blur-md border border-slate-300/80 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xl shadow-black/25">
+      {/* Top Back Navigation */}
+      <div className="mb-5">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-900 transition-colors group"
+        >
+          <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-500 group-hover:bg-[#FF9900] group-hover:border-[#FF9900] group-hover:text-white transition-all duration-200 shadow-2xs">
+            <ArrowLeft size={13} className="transition-transform group-hover:-translate-x-0.5" />
+          </div>
+          <span>Back to Home</span>
+        </Link>
+      </div>
+
+      {/* Header */}
+      <div className="flex flex-col text-left mb-6 w-full">
+        <h1 className="text-slate-900 text-2xl sm:text-3xl font-bold tracking-tight mb-1.5 font-display auth-card-heading">
           Create Your Account
         </h1>
-        <p className="text-slate-500 text-sm font-normal leading-relaxed">
+        <p className="text-slate-500 text-xs sm:text-sm font-normal leading-relaxed">
           Join the community of cloud innovators.
         </p>
       </div>
 
       {/* Form Section */}
-      <form className="w-full space-y-4" onSubmit={handleSubmit}>
+      <form className="w-full space-y-3.5 sm:space-y-4" onSubmit={handleSubmit}>
         <InputField
           label="Full Name"
           type="text"
@@ -202,7 +216,7 @@ export const SignupCard = () => {
             required
             error={passwordsMatch === false}
           />
-          
+
           {passwordsMatch !== null && (
             <div>
               <p className={cn(
@@ -219,8 +233,8 @@ export const SignupCard = () => {
           <div
             className={cn(
               "p-3 rounded-lg text-[11px] font-semibold text-center border",
-              status.type === "success" 
-                ? "bg-green-50 border-green-200 text-green-700" 
+              status.type === "success"
+                ? "bg-green-50 border-green-200 text-green-700"
                 : "bg-red-50 border-red-200 text-red-700"
             )}
           >
@@ -234,7 +248,7 @@ export const SignupCard = () => {
           type="submit"
           className={cn(
             "relative w-full h-11 mt-4 overflow-hidden rounded-lg",
-            "bg-[#232F3E] hover:bg-slate-800 transition-colors duration-300",
+            "bg-[#131A22] hover:bg-slate-900 transition-colors duration-300",
             "text-white font-medium text-[15px] font-display tracking-wide capitalize",
             "shadow-sm",
             "disabled:opacity-50 disabled:cursor-not-allowed group"

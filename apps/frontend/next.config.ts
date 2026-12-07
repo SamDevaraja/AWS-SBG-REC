@@ -1,10 +1,22 @@
 import type { NextConfig } from 'next';
 import path from 'path';
 
-const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
+function sanitizeBackendUrl(raw?: string): string {
+  if (!raw) return 'http://127.0.0.1:4000';
+  let cleaned = raw.trim().replace(/^['"]|['"]$/g, '').trim();
+  if (!cleaned) return 'http://127.0.0.1:4000';
+  if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
+    cleaned = `https://${cleaned}`;
+  }
+  return cleaned.replace(/\/+$/, '');
+}
+
+const rawBackendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000';
+const backendUrl = sanitizeBackendUrl(rawBackendUrl);
 
 const nextConfig: NextConfig = {
   // ── Build settings ──────────────────────────────────────────────────────────
+  output: 'standalone',
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
   transpilePackages: ['framer-motion'],
@@ -45,8 +57,11 @@ const nextConfig: NextConfig = {
     // Minimum TTL for cached optimized images (1 hour)
     minimumCacheTTL: 3600,
     remotePatterns: [
-      { protocol: 'http', hostname: 'localhost', port: '3000' },
-      { protocol: 'http', hostname: 'localhost', port: '4000' },
+      { protocol: 'http', hostname: 'localhost' },
+      { protocol: 'http', hostname: '127.0.0.1' },
+      { protocol: 'https', hostname: 'aws-sbg-backend.onrender.com' },
+      { protocol: 'https', hostname: '**.onrender.com' },
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
   },
 

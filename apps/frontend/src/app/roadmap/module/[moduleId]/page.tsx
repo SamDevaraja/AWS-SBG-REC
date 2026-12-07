@@ -309,7 +309,7 @@ export default function ModulePage({ params }: { params: Promise<{ moduleId: str
             <div className="absolute w-12 h-12 rounded-full bg-sky-500/10 animate-ping" />
             <Icons.Loader2 className="w-10 h-10 text-sky-500 animate-spin stroke-[2.5]" />
           </div>
-          <span className="text-[10px] text-slate-500 font-bold tracking-widest uppercase animate-pulse font-heading">
+          <span className="text-[10px] text-slate-500 font-bold tracking-normal uppercase animate-pulse font-heading">
             Loading learning path...
           </span>
         </div>
@@ -346,23 +346,24 @@ export default function ModulePage({ params }: { params: Promise<{ moduleId: str
 
   if (error) {
     return (
-      <div className="min-h-screen w-full bg-slate-900 flex items-center justify-center p-6 text-slate-100">
-        <div className="max-w-xl w-full bg-rose-500/10 border-2 border-rose-500/20 rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center gap-6">
-          <div className="w-16 h-16 rounded-2xl bg-rose-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/20">
-            <Icons.AlertTriangle className="w-9 h-9" />
+      <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center p-6 text-slate-100">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl flex flex-col items-center text-center gap-5">
+          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-xs">
+            <Icons.AlertTriangle className="w-7 h-7 stroke-[2.2]" />
           </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-extrabold tracking-tight text-white font-heading">
+          <div className="space-y-1.5">
+            <h2 className="text-lg font-bold tracking-tight text-white font-heading">
               Failed to load module
             </h2>
-            <p className="text-xs text-rose-400 leading-relaxed max-w-md mx-auto">
+            <p className="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
               {error}
             </p>
           </div>
           <button
             onClick={() => window.location.reload()}
-            className="bg-rose-600 hover:bg-rose-550 text-white font-black text-xs px-6 py-3 rounded-xl shadow-md transition-all font-heading"
+            className="inline-flex items-center justify-center gap-2 bg-[#FF9900] hover:bg-[#E68A00] text-slate-950 font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition-all duration-200 font-heading cursor-pointer active:scale-98 select-none"
           >
+            <Icons.RefreshCw className="w-3.5 h-3.5" />
             Retry Connection
           </button>
         </div>
@@ -438,7 +439,9 @@ export default function ModulePage({ params }: { params: Promise<{ moduleId: str
         answers: answersPayload,
       });
 
-      setShowConfetti(true);
+      if (result.percentage > 60) {
+        setShowConfetti(true);
+      }
 
       const reviewData = await progressService.getQuizReview(module.dbId);
       setQuizReview(reviewData);
@@ -463,18 +466,18 @@ export default function ModulePage({ params }: { params: Promise<{ moduleId: str
   };
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#E0F2FE] via-[#F0F9FF] to-[#FFFFFF] flex items-center justify-center p-4 font-sans select-none relative overflow-hidden text-slate-800">
+    <div className="min-h-screen w-full bg-white md:bg-gradient-to-br md:from-[#E0F2FE] md:via-[#F0F9FF] md:to-[#FFFFFF] flex items-start md:items-center justify-center p-0 md:p-4 font-sans select-none relative overflow-x-hidden text-slate-800">
 
       {/* Background Ambience */}
-      <div className="absolute top-[10%] left-[5%] w-64 h-64 bg-cyan-300/10 rounded-full blur-[100px] pointer-events-none animate-pulse" />
-      <div className="absolute bottom-[10%] right-[5%] w-96 h-96 bg-emerald-300/10 rounded-full blur-[120px] pointer-events-none animate-pulse" />
+      <div className="hidden md:block absolute top-[10%] left-[5%] w-64 h-64 bg-cyan-300/10 rounded-full blur-[100px] pointer-events-none animate-pulse" />
+      <div className="hidden md:block absolute bottom-[10%] right-[5%] w-96 h-96 bg-emerald-300/10 rounded-full blur-[120px] pointer-events-none animate-pulse" />
 
       {/* Confetti canvas overlay */}
       {showConfetti && (
         <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-[100]" />
       )}
 
-      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-[32px] shadow-2xl p-6 md:p-8 flex flex-col min-h-[520px] relative z-10">
+      <div className="w-full max-w-2xl bg-white border-0 md:border md:border-slate-200 rounded-none md:rounded-[32px] shadow-none md:shadow-2xl px-4 pt-4 pb-12 sm:px-6 sm:pt-6 sm:pb-8 md:p-8 flex flex-col min-h-screen md:min-h-[520px] relative z-10 justify-between">
 
         {/* TOP STATUS BAR */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">

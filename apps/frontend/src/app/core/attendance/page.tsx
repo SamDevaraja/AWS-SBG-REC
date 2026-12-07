@@ -121,7 +121,7 @@ function StatsModal({ onClose, stats, eventTitle }: StatsModalProps) {
 
           {/* Center Info Overlay */}
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-[9px] text-slate-400 font-bold tracking-widest uppercase mb-0.5">Attendance Rate</span>
+            <span className="text-[9px] text-slate-400 font-bold tracking-normal uppercase mb-0.5">Attendance Rate</span>
             <span className="text-3xl font-bold text-slate-900 tracking-tight tabular-nums">{stats.rate}%</span>
           </div>
         </div>
@@ -203,7 +203,7 @@ function AttendancePageContent() {
   const lastScannedTime = useRef<number>(0);
 
   const { data: eventsData } = useEvents({ limit: 200 });
-  const events = eventsData?.data ?? [];
+  const events = Array.isArray(eventsData) ? eventsData : (eventsData?.data ?? []);
 
   const currentEvent = events.find((ev) => ev.id === eventFilter);
   const eventTitle = currentEvent?.title || '';
@@ -237,9 +237,9 @@ function AttendancePageContent() {
     ...(dateFilter && { startDate: dateFilter, endDate: dateFilter }),
   });
 
-  const tickets = data?.data ?? [];
-  const totalPages = data?.totalPages ?? 1;
-  const totalCount = data?.total ?? 0;
+  const tickets = Array.isArray(data) ? data : (data?.data ?? []);
+  const totalPages = Array.isArray(data) ? 1 : (data?.totalPages ?? 1);
+  const totalCount = Array.isArray(data) ? data.length : (data?.total ?? 0);
 
   const statsTotal = statsTotalData?.total ?? 0;
   const statsAttended = statsAttendedData?.total ?? 0;
@@ -720,7 +720,7 @@ function AttendancePageContent() {
                 /* Manual text input */
                 <form onSubmit={handleScanSubmit} className="flex flex-col gap-4">
                   <div>
-                    <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                    <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-normal mb-1.5">
                       Ticket Code
                     </label>
                     <input

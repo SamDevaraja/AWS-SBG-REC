@@ -4,6 +4,7 @@ import type {
   Ticket,
   AttendanceLog,
   Announcement,
+  CrewMember,
   CreateEventDto,
   UpdateEventDto,
   CreateRegistrationDto,
@@ -44,7 +45,17 @@ export async function fetcher<T>(url: string, options?: RequestInit): Promise<T>
   }
 
   const json = await res.json();
-  return json && typeof json === 'object' && 'data' in json ? json.data : json;
+  if (json && typeof json === 'object') {
+    // If response is a PaginatedResponse containing pagination metadata, preserve the full structure
+    if ('data' in json && ('total' in json || 'totalPages' in json || 'page' in json || 'limit' in json)) {
+      return json as T;
+    }
+    // Otherwise unwrap standard envelope { success: true, data: ... }
+    if ('data' in json) {
+      return json.data as T;
+    }
+  }
+  return json as T;
 }
 
 export function buildQueryString(params?: Record<string, unknown>): string {
@@ -98,6 +109,13 @@ export async function closeRegistration(id: string): Promise<Event> {
 
 export async function reopenRegistration(id: string): Promise<Event> {
   return fetcher(`/events/${id}/reopen-registration`, { method: 'PATCH' });
+}
+
+export async function toggleOnSpot(id: string, enabled: boolean): Promise<Event> {
+  return fetcher(`/events/${id}/toggle-on-spot`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 export async function duplicateEvent(id: string): Promise<Event> {
@@ -282,4 +300,19 @@ export async function createAnnouncement(data: CreateAnnouncementDto): Promise<A
 
 export async function deleteAnnouncement(id: string): Promise<void> {
   return fetcher(`/announcements/${id}`, { method: 'DELETE' });
+}
+
+/** All crew-targeted announcements (for Core Admin feed) */
+export async function fetchAllCrewAnnouncements(): Promise<Announcement[]> {
+  return fetcher('/announcements/crew');
+}
+
+/** Announcements visible to a specific crew member */
+export async function fetchCrewAnnouncementsForMember(userId: string): Promise<Announcement[]> {
+  return fetcher(`/announcements/crew/me?userId=${encodeURIComponent(userId)}`);
+}
+
+/** List of crew members (role=crew users) for the targeting dropdown */
+export async function fetchCrewMembers(): Promise<CrewMember[]> {
+  return fetcher('/announcements/crew/members');
 }

@@ -5,11 +5,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 
 const LINKS = [
-  { label: "Home", href: "/", sectionId: "home" },
+  { label: "Home", href: "/#home", sectionId: "home" },
   { label: "About Us", href: "/#about", sectionId: "about" },
   { label: "Gallery", href: "/#gallery", sectionId: "gallery" },
   { label: "Review", href: "/#reviews", sectionId: "reviews" },
-  { label: "Team", href: "/#team", sectionId: "team" }
+  { label: "Team", href: "/#developers", sectionId: "developers" }
 ];
 
 export default function Navbar() {
@@ -44,7 +44,7 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    const sections = ["home", "about", "gallery", "reviews", "team"];
+    const sections = ["home", "about", "gallery", "reviews", "developers", "team-bottom"];
     const handleScrollSpy = () => {
       if (window.scrollY < 50) {
         setActiveSection("home");
@@ -59,7 +59,7 @@ export default function Navbar() {
           const top = el.offsetTop;
           const height = el.offsetHeight;
           if (scrollPosition >= top && scrollPosition < top + height) {
-            setActiveSection(sectionId);
+            setActiveSection(sectionId === "team-bottom" ? "developers" : sectionId);
             break;
           }
         }
@@ -78,7 +78,7 @@ export default function Navbar() {
           transition: all 0.25s ease !important;
         }
         .navbar-link-item:hover {
-          color: #FF9900 !important;
+          color: #E68A00 !important;
         }
       `}</style>
       <motion.header
@@ -90,12 +90,10 @@ export default function Navbar() {
           top: 0,
           left: 0,
           right: 0,
-          height: scrolled ? "64px" : "80px",
-          backgroundColor: scrolled ? "rgba(255, 255, 255, 0.95)" : "rgba(255, 255, 255, 0.85)",
-          backdropFilter: "blur(20px)",
-          WebkitBackdropFilter: "blur(20px)",
-          borderBottom: scrolled ? "1px solid rgba(0, 0, 0, 0.08)" : "1px solid rgba(0, 0, 0, 0.03)",
-          boxShadow: scrolled ? "0 4px 20px rgba(0, 0, 0, 0.04)" : "none",
+          height: isMobile ? "60px" : (scrolled ? "60px" : "68px"),
+          backgroundColor: "#FFFFFF",
+          borderBottom: "1px solid #E2E8F0",
+          boxShadow: scrolled ? "0 4px 20px rgba(15, 23, 42, 0.06)" : "0 2px 10px rgba(15, 23, 42, 0.03)",
           display: "flex",
           alignItems: "center",
           zIndex: 1000,
@@ -108,7 +106,7 @@ export default function Navbar() {
             width: "100%",
             maxWidth: "100%",
             margin: "0 auto",
-            padding: "0 40px",
+            padding: isMobile ? "0 20px" : "0 40px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -126,23 +124,34 @@ export default function Navbar() {
               userSelect: "none",
             }}
           >
-            <img
-              src="/sbg-logo-new.png"
-              alt="AWS SBG REC Logo"
+            <div
               style={{
-                height: scrolled ? "28px" : "34px",
-                width: "auto",
-                objectFit: "contain",
-                display: "block",
-                transition: "height 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                width: isMobile ? "30px" : (scrolled ? "30px" : "33px"),
+                height: isMobile ? "30px" : (scrolled ? "30px" : "33px"),
+                borderRadius: "7.5px",
+                overflow: "hidden",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)",
+                flexShrink: 0,
+                transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
               }}
-            />
+            >
+              <img
+                src="/sbg-logo-latest.png"
+                alt="AWS SBG REC Logo"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
+            </div>
             <span 
               style={{ 
                 fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                 fontWeight: 700,
-                fontSize: scrolled ? "17px" : "19px",
-                color: "#1e293b",
+                fontSize: isMobile ? "15.5px" : (scrolled ? "16.5px" : "17.5px"),
+                color: "#0F172A",
                 letterSpacing: "-0.015em",
                 whiteSpace: "nowrap",
                 transform: "translateY(-0.5px)",
@@ -173,7 +182,7 @@ export default function Navbar() {
                       position: "relative",
                       fontSize: "16px",
                       fontWeight: 600,
-                      color: isActive ? "#FF9900" : "#475569",
+                      color: isActive ? "#E68A00" : "#475569",
                       textDecoration: "none",
                       padding: "6px 0",
                       fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -189,7 +198,7 @@ export default function Navbar() {
                           left: 0,
                           right: 0,
                           height: "3px",
-                          backgroundColor: "#FF9900",
+                          backgroundColor: "#E68A00",
                           borderRadius: "999px",
                         }}
                       />
@@ -233,7 +242,7 @@ export default function Navbar() {
                 onClick={() => router.push("/signup")}
                 style={{
                   padding: "10px 24px",
-                  background: "#FF9900",
+                  background: "#E68A00",
                   color: "#ffffff",
                   border: "none",
                   fontWeight: 700,
@@ -248,11 +257,11 @@ export default function Navbar() {
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = "skewX(-20deg) scale(1.04)";
-                  e.currentTarget.style.backgroundColor = "#E68A00";
+                  e.currentTarget.style.backgroundColor = "#CD7B00";
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = "skewX(-20deg) scale(1)";
-                  e.currentTarget.style.backgroundColor = "#FF9900";
+                  e.currentTarget.style.backgroundColor = "#E68A00";
                 }}
               >
                 <span style={{ display: "inline-block", transform: "skewX(20deg)" }}>
@@ -271,7 +280,7 @@ export default function Navbar() {
                 border: "none",
                 cursor: "pointer",
                 padding: "8px",
-                color: "#232F3E",
+                color: "#0F172A",
                 outline: "none",
               }}
             >
@@ -290,13 +299,13 @@ export default function Navbar() {
               transition={{ duration: 0.2, ease: "easeOut" }}
               style={{
                 position: "absolute",
-                top: scrolled ? "64px" : "80px",
+                top: "64px",
                 left: 0,
                 right: 0,
-                backgroundColor: "#ffffff",
-                borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+                backgroundColor: "rgba(255, 255, 255, 0.96)",
+                borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
                 padding: "16px 24px 24px",
-                boxShadow: "0 10px 30px rgba(0, 0, 0, 0.06)",
+                boxShadow: "0 10px 30px rgba(15, 23, 42, 0.06)",
                 display: "flex",
                 flexDirection: "column",
                 gap: "16px",
@@ -311,7 +320,7 @@ export default function Navbar() {
                   style={{
                     fontSize: "16px",
                     fontWeight: 600,
-                    color: "#232F3E",
+                    color: "#0F172A",
                     textDecoration: "none",
                     padding: "8px 0",
                     display: "block",
@@ -338,9 +347,9 @@ export default function Navbar() {
                     width: "100%",
                     padding: "12px",
                     background: "transparent",
-                    border: "1.5px solid rgba(35, 47, 62, 0.2)",
+                    border: "1.5px solid rgba(15, 23, 42, 0.2)",
                     borderRadius: "8px",
-                    color: "#232F3E",
+                    color: "#0F172A",
                     fontWeight: 700,
                     fontSize: "16px",
                     cursor: "pointer",
@@ -357,7 +366,7 @@ export default function Navbar() {
                   style={{
                     width: "100%",
                     padding: "12px",
-                    background: "#FF9900",
+                    background: "#E68A00",
                     border: "none",
                     borderRadius: "8px",
                     color: "#ffffff",

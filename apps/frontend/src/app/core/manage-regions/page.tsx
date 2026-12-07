@@ -206,12 +206,19 @@ export default function ManageRegionsPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#ffffff', padding: '40px 24px 64px', position: 'relative', overflow: 'hidden' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '450px auto',
+        padding: '40px 24px 64px',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
       
-      {/* Background Gradients */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,rgba(190,227,237,0.1)_0%,transparent_50%)]" />
-      </div>
+
 
       {/* TOAST SYSTEM */}
       {toast && (
@@ -232,7 +239,7 @@ export default function ManageRegionsPage() {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-12 border-b border-slate-100 pb-8">
           <div>
             <h1 className="text-4xl font-semibold text-slate-900 tracking-tight">Active Region Nodes</h1>
-            <p className="text-slate-400 text-[10px] font-medium tracking-[0.05em] uppercase mt-2">Create, modify, and delete AWS presence mesh nodes</p>
+            <p className="text-slate-400 text-[10px] font-medium tracking-normal uppercase mt-2">Create, modify, and delete AWS presence mesh nodes</p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -256,7 +263,7 @@ export default function ManageRegionsPage() {
         {loading && (
           <div className="py-24 flex flex-col items-center justify-center gap-4">
             <RefreshCw className="animate-spin text-slate-400" size={32} />
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Querying registry database...</p>
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-normal">Querying registry database...</p>
           </div>
         )}
 
@@ -281,7 +288,7 @@ export default function ManageRegionsPage() {
           <div className="py-24 text-center bg-white border border-slate-100 rounded-[2.5rem] shadow-sm">
             <Shield size={48} className="text-slate-200 mx-auto mb-6" />
             <h3 className="text-slate-950 font-black text-xl">Database Empty</h3>
-            <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mt-2">No active presence nodes in this partition mesh</p>
+            <p className="text-slate-400 text-[10px] font-black uppercase tracking-normal mt-2">No active presence nodes in this partition mesh</p>
           </div>
         )}
 
@@ -321,7 +328,7 @@ export default function ManageRegionsPage() {
                   <h3 className="text-2xl font-semibold text-slate-900 tracking-tight">
                     {editingRegion ? `Edit ${editingRegion.id} Node` : 'Register Presence Node'}
                   </h3>
-                  <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mt-1">Configure database metrics</p>
+                  <p className="text-[10px] font-medium text-slate-400 uppercase tracking-normal mt-1">Configure database metrics</p>
                 </div>
                 <button 
                   onClick={() => setIsFormOpen(false)}
@@ -419,7 +426,7 @@ export default function ManageRegionsPage() {
               <div className="w-full flex items-center justify-between pb-4 border-b border-slate-100 mb-4 select-none">
                 <div>
                   <h3 className="text-xl font-semibold text-slate-900 tracking-tight">Location Verification Preview</h3>
-                  <p className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.05em] mt-1">
+                  <p className="text-[10px] font-medium text-slate-400 uppercase tracking-normal mt-1">
                     Visualizing input coordinates on standard Earth sphere
                   </p>
                 </div>

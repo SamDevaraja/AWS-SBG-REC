@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useEffect, Suspense } from "react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { certificationsService, careerPathwaysService } from "@/services/api";
 import { CertificationListItem, LearnerPathwayDetail } from "@/lib/types";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   Clock,
   DollarSign,
-  IndianRupee,
   Loader2,
   User,
   FileText,
@@ -20,7 +19,6 @@ import {
   BriefcaseBusiness,
   Check,
   GraduationCap,
-  Sparkles,
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
@@ -66,24 +64,24 @@ const LEVELS = ["All", "Foundational", "Associate", "Professional", "Specialty"]
 const easeOut = [0.16, 1, 0.3, 1] as const;
 
 const sectionVariants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 40 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.35, ease: easeOut },
+    transition: { duration: 0.45, ease: easeOut },
   },
 };
 
 const certItemVariants = {
-  hidden: { opacity: 0, x: -15, scale: 0.95 },
+  hidden: { opacity: 0, y: 25, scale: 0.88 },
   visible: (i: number) => ({
     opacity: 1,
-    x: 0,
+    y: 0,
     scale: 1,
     transition: {
       type: "spring" as const,
-      stiffness: 300,
-      damping: 30,
+      stiffness: 280,
+      damping: 24,
       delay: 0.1 + i * 0.08,
     },
   }),
@@ -96,37 +94,37 @@ const connectorVariants = {
     scaleX: 1,
     transition: {
       type: "spring" as const,
-      stiffness: 240,
-      damping: 20,
+      stiffness: 220,
+      damping: 18,
       delay: 0.08 + i * 0.08,
     },
   }),
 };
 
 const arrowVariants = {
-  hidden: { x: -6, opacity: 0 },
+  hidden: { x: -8, opacity: 0 },
   visible: (i: number) => ({
     x: 0,
     opacity: 1,
-    transition: { delay: 0.12 + i * 0.08, duration: 0.2, ease: easeOut },
+    transition: { delay: 0.12 + i * 0.08, duration: 0.25, ease: easeOut },
   }),
 };
 
 const careerVariants = {
-  hidden: { opacity: 0, y: 15 },
+  hidden: { opacity: 0, y: 20 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring" as const, stiffness: 220, damping: 26, delay: 0.25 },
+    transition: { type: "spring" as const, stiffness: 200, damping: 22, delay: 0.28 },
   },
 };
 
 const oppVariants = {
-  hidden: { opacity: 0, x: -10 },
+  hidden: { opacity: 0, y: 12 },
   visible: (i: number) => ({
     opacity: 1,
-    x: 0,
-    transition: { delay: 0.28 + i * 0.04, duration: 0.25, ease: easeOut },
+    y: 0,
+    transition: { delay: 0.3 + i * 0.05, duration: 0.28, ease: easeOut },
   }),
 };
 
@@ -299,20 +297,23 @@ function getRoleDetails(name: string) {
 function RoleSection({
   path,
   dbBadgeMap,
+  isFlipped,
+  onToggleFlip,
 }: {
   path: LearnerPathwayDetail;
   dbBadgeMap: Record<string, string>;
+  isFlipped: boolean;
+  onToggleFlip: () => void;
 }) {
-  const [isFlipped, setIsFlipped] = useState(false);
   const certs = path.pathway as any[];
   const details = getRoleDetails(path.name);
 
   return (
     <motion.div 
-      className="w-full [perspective:1200px] min-h-[460px] sm:min-h-[440px] relative"
+      className="w-full h-full [perspective:1200px] min-h-[460px] sm:min-h-[440px] relative"
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: false, margin: "-120px" }}
+      viewport={{ once: true, margin: "-15px" }}
       variants={sectionVariants}
     >
       <motion.div
@@ -323,12 +324,12 @@ function RoleSection({
       >
         {/* FRONT FACE */}
         <div 
-          onClick={() => setIsFlipped(true)}
+          onClick={onToggleFlip}
           className={cn(
-            "w-full bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center transition-all duration-300 h-full cursor-pointer hover:shadow-md hover:border-slate-300/80",
+            "w-full bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col justify-between items-center transition-all duration-300 h-full cursor-pointer hover:shadow-lg hover:border-slate-300/80",
             isFlipped ? "pointer-events-none opacity-0" : "opacity-100"
           )}
-          style={{ backfaceVisibility: "hidden" }}
+          style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "translate3d(0,0,0)" }}
         >
           <div className="text-center mb-8 w-full relative">
             <h3 className="text-xl font-black text-slate-800 tracking-tight leading-tight">
@@ -340,14 +341,7 @@ function RoleSection({
           </div>
 
           <div 
-            className={cn(
-              "flex flex-nowrap items-start gap-2 sm:gap-3 w-full overflow-x-auto py-2.5 px-1",
-              certs.length <= 2 
-                ? "justify-center" 
-                : certs.length === 3 
-                  ? "justify-start lg:justify-center" 
-                  : "justify-start"
-            )}
+            className="flex flex-row flex-nowrap items-start justify-center gap-1.5 sm:gap-2.5 w-full py-2.5 px-1"
           >
             {certs.map((pathItem: any, i: number) => {
               const cert = pathItem.certification;
@@ -357,7 +351,7 @@ function RoleSection({
                 <React.Fragment key={cert.id}>
                   {i > 0 && (
                     <motion.div
-                      className="flex items-start justify-center w-6 sm:w-8 shrink-0 select-none h-[100px] sm:h-[120px]"
+                      className="flex items-center justify-center shrink-0 select-none w-4 sm:w-6 h-[80px] sm:h-[100px] md:h-[120px]"
                       variants={connectorVariants}
                       custom={i}
                     >
@@ -366,8 +360,8 @@ function RoleSection({
                         variants={arrowVariants}
                         custom={i}
                       >
-                        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-50 border border-slate-200/60 text-slate-400 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
-                          <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <div className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-slate-50 border border-slate-200/60 text-slate-400 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+                          <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-400 shrink-0" />
                         </div>
                       </motion.span>
                     </motion.div>
@@ -376,7 +370,7 @@ function RoleSection({
                   <Link 
                     href={`/certifications/${cert.slug}`} 
                     onClick={(e) => e.stopPropagation()}
-                    className="group/cert w-full max-w-[100px] sm:max-w-[120px] flex flex-col items-center gap-2 text-center no-underline text-inherit shrink-0"
+                    className="group/cert w-full max-w-[76px] sm:max-w-[100px] md:max-w-[120px] flex flex-col items-center gap-2 text-center no-underline text-inherit shrink-0"
                   >
                     <motion.div
                       className="w-full flex flex-col items-center gap-2"
@@ -384,7 +378,7 @@ function RoleSection({
                       custom={i}
                     >
                       <div
-                        className="w-full aspect-square rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden transition-all duration-300 cursor-pointer shadow-sm relative group-hover/cert:border-[var(--tier-color)] group-hover/cert:-translate-y-0.5 group-hover/cert:scale-[1.02] group-hover/cert:shadow-md"
+                        className="w-full aspect-square rounded-lg sm:rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden transition-all duration-300 cursor-pointer shadow-sm relative group-hover/cert:border-[var(--tier-color)] group-hover/cert:-translate-y-0.5 group-hover/cert:scale-[1.02] group-hover/cert:shadow-md"
                         style={{ "--tier-color": tierColor } as React.CSSProperties}
                       >
                         <div className="w-[75%] h-[75%] flex items-center justify-center">
@@ -395,15 +389,18 @@ function RoleSection({
                               className="w-full h-full object-contain block transition-transform duration-300 group-hover/cert:scale-[1.08]"
                             />
                           ) : (
-                            <GraduationCap size={32} style={{ color: tierColor }} />
+                            <>
+                              <GraduationCap size={24} className="sm:hidden" style={{ color: tierColor }} />
+                              <GraduationCap size={32} className="hidden sm:block" style={{ color: tierColor }} />
+                            </>
                           )}
                         </div>
                       </div>
                       <div className="flex flex-col items-center gap-0.5 w-full">
-                        <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 leading-snug line-clamp-2 min-h-[32px] flex items-center justify-center">
+                        <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold text-slate-800 leading-snug line-clamp-2 min-h-[28px] sm:min-h-[32px] flex items-center justify-center">
                           {shortenName(cert.title)}
                         </span>
-                        <span className="text-[8px] font-black uppercase tracking-widest" style={{ color: tierColor }}>
+                        <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-normal" style={{ color: tierColor }}>
                           {getTierLabel(cert.level.name)}
                         </span>
                       </div>
@@ -441,57 +438,75 @@ function RoleSection({
 
         {/* BACK FACE */}
         <div 
-          onClick={() => setIsFlipped(false)}
+          onClick={onToggleFlip}
           className={cn(
-            "absolute inset-0 w-full h-full bg-[#0B0F19] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col justify-between transition-all duration-300 cursor-pointer hover:border-[#FF9900]/40 hover:shadow-[0_12px_30px_-6px_rgba(0,0,0,0.3),0_0_15px_rgba(255,153,0,0.15)]",
+            "absolute inset-0 w-full h-full bg-[#0F172A] border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between transition-all duration-300 cursor-pointer hover:border-slate-700 overflow-hidden",
             isFlipped ? "opacity-100" : "pointer-events-none opacity-0"
           )}
-          style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+          style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg) translate3d(0,0,0)" }}
         >
-          <div className="w-full relative flex items-start justify-between">
+          <div className="w-full relative flex items-start justify-between pb-3 border-b border-slate-800/80 shrink-0">
             <div className="flex-1 text-left">
-              <span className="text-[9px] font-black text-slate-500 tracking-wider uppercase">Role Profile</span>
-              <h3 className="text-lg font-black text-white tracking-tight leading-tight mt-0.5">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Role Profile</span>
+              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
                 {path.name}
               </h3>
             </div>
+            <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 bg-slate-800/80 border border-slate-700/80 px-2.5 py-1 rounded-[4px] shrink-0">
+              AWS Specialization
+            </span>
           </div>
 
-          <div className="mt-4 flex-1 flex flex-col gap-4 text-left overflow-y-auto premium-scrollbar pr-1 max-h-[220px] sm:max-h-[240px]">
+          <div className="my-auto py-1 flex-1 flex flex-col justify-around gap-2.5 sm:gap-3 text-left overflow-hidden">
+            {/* Section 1: Role Overview */}
             <div className="space-y-1">
-              <span className="text-[9px] font-black text-slate-500 tracking-wider uppercase">Description</span>
-              <p className="text-xs text-slate-300 leading-relaxed font-semibold">
+              <span className="text-[9.5px] font-semibold text-slate-400 uppercase tracking-wider block">
+                Role Overview
+              </span>
+              <p className="text-[11px] sm:text-[11.5px] text-slate-300 leading-snug font-normal">
                 {details.role}
               </p>
             </div>
 
+            {/* Section 2: Certification Pathway */}
             {details.path.length > 0 && (
               <div className="space-y-1.5">
-                <span className="text-[9px] font-black text-slate-500 tracking-wider uppercase">Recommended Certifications</span>
-                <ul className="space-y-1.5">
-                  {details.path.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11px] text-slate-300 font-semibold leading-normal">
-                      <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </li>
+                <span className="text-[9.5px] font-semibold text-slate-400 uppercase tracking-wider block">
+                  Recommended Certification Pathway
+                </span>
+                <div className="flex flex-col gap-1.5 pl-0.5">
+                  {details.path.map((step, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-[11px] sm:text-[11.5px] text-slate-200">
+                      <span className="w-3.5 h-3.5 rounded-full bg-slate-800 border border-slate-700 text-[9px] text-slate-400 font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <span className="leading-snug">{step}</span>
+                    </div>
                   ))}
-                </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Section 3: Industry Salary Benchmark */}
+            {details.salary && details.salary !== "N/A" && (
+              <div className="space-y-1">
+                <span className="text-[9.5px] font-semibold text-slate-400 uppercase tracking-wider block">
+                  Market Compensation (India)
+                </span>
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-slate-800/80 border border-slate-700/90 text-[11px] text-slate-100">
+                  <span className="font-semibold text-white tracking-tight">{details.salary}</span>
+                  <span className="text-[10px] text-slate-400 font-normal border-l border-slate-700 pl-2">Est. Industry Range</span>
+                </div>
               </div>
             )}
           </div>
 
-          <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shadow-sm">
-                <IndianRupee className="h-4.5 w-4.5 text-emerald-400" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[8px] font-black text-slate-500 tracking-wider uppercase leading-none mb-1">Average Salary in India</span>
-                <span className="text-[13px] font-extrabold text-white leading-none">
-                  {details.salary}
-                </span>
-              </div>
-            </div>
+          <div className="w-full pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs shrink-0">
+            <span className="text-[11px] font-medium text-slate-500">Click card to return</span>
+            <span className="text-[#FF9900] hover:text-[#ffaa2b] font-medium flex items-center gap-1 transition-colors">
+              <span>View certifications</span>
+              <span className="text-sm leading-none">→</span>
+            </span>
           </div>
         </div>
       </motion.div>
@@ -544,42 +559,54 @@ function getCertTheme(examCode: string, level: string) {
   if (lvl === "foundational" || code.startsWith("CLF") || code.startsWith("AIF")) {
     return {
       accent: "from-[#5A6572] to-[#788896]", // AWS Foundational Slate Gray / Silver
-      progress: "bg-[#5A6572]",
+      progress: "bg-[#5A6572]/70",
       pillBg: "bg-[#F1F5F9] text-[#5A6572] border-[#5A6572]/15",
       badgeClass: "bg-[#F1F5F9] text-[#5A6572] border-[#5A6572]/25",
-      hoverBorder: "hover:border-[#5A6572]/30",
+      hoverBorder: "hover:border-[#5A6572]/35",
+      cardBorder: "border-2 border-[#5A6572]/15",
+      cardHoverBg: "group-hover:border-[#687584]/60",
+      hoverGradient: "bg-[linear-gradient(180deg,#687584_0%,#5A6572_25%,#46505B_60%,#353D46_100%)]",
+      hoverShadow: "hover:shadow-[0_12px_28px_-4px_rgba(53,61,70,0.35),0_4px_10px_-2px_rgba(90,101,114,0.20)]",
       iconColor: "text-[#5A6572]",
       hoverText: "group-hover:text-[#5A6572]",
       hoverBg: "group-hover:bg-[#F1F5F9]",
-      hoverPillBorder: "group-hover:border-[#5A6572]/30"
+      hoverPillBorder: "group-hover:border-[#5A6572]/25"
     };
   }
 
   if (lvl === "associate" || code.startsWith("MLA") || code.startsWith("SAA") || code.startsWith("DVA") || code.startsWith("DEA")) {
     return {
       accent: "from-[#0972D3] to-[#2E90FF]", // AWS Blue
-      progress: "bg-[#0972D3]",
+      progress: "bg-[#0972D3]/75",
       pillBg: "bg-[#F0F7FF] text-[#0972D3] border-[#2E90FF]/15",
       badgeClass: "bg-[#F0F7FF] text-[#0972D3] border-[#2E90FF]/25",
-      hoverBorder: "hover:border-[#0972D3]/30",
+      hoverBorder: "hover:border-[#0972D3]/35",
+      cardBorder: "border-2 border-[#0972D3]/15",
+      cardHoverBg: "group-hover:border-[#127EE3]/60",
+      hoverGradient: "bg-[linear-gradient(180deg,#127EE3_0%,#0972D3_25%,#075399_60%,#064480_100%)]",
+      hoverShadow: "hover:shadow-[0_12px_28px_-4px_rgba(6,68,128,0.35),0_4px_10px_-2px_rgba(9,114,211,0.20)]",
       iconColor: "text-[#0972D3]",
       hoverText: "group-hover:text-[#0972D3]",
       hoverBg: "group-hover:bg-[#F0F7FF]",
-      hoverPillBorder: "group-hover:border-[#2E90FF]/30"
+      hoverPillBorder: "group-hover:border-[#2E90FF]/25"
     };
   }
 
   if (lvl === "professional" || code.startsWith("SAP") || code.startsWith("DOP")) {
     return {
       accent: "from-[#00A4B4] to-[#00627A]", // AWS Professional Teal
-      progress: "bg-[#0083A0]",
+      progress: "bg-[#0083A0]/75",
       pillBg: "bg-[#E6F8FA] text-[#00627A] border-[#00A4B4]/15",
       badgeClass: "bg-[#E6F8FA] text-[#00627A] border-[#00A4B4]/25",
-      hoverBorder: "hover:border-[#0083A0]/30",
+      hoverBorder: "hover:border-[#0083A0]/35",
+      cardBorder: "border-2 border-[#0083A0]/15",
+      cardHoverBg: "group-hover:border-[#0096B4]/60",
+      hoverGradient: "bg-[linear-gradient(180deg,#0096B4_0%,#0083A0_25%,#006B83_60%,#005265_100%)]",
+      hoverShadow: "hover:shadow-[0_12px_28px_-4px_rgba(0,82,101,0.35),0_4px_10px_-2px_rgba(0,131,160,0.20)]",
       iconColor: "text-[#00627A]",
       hoverText: "group-hover:text-[#00627A]",
       hoverBg: "group-hover:bg-[#E6F8FA]",
-      hoverPillBorder: "group-hover:border-[#00A4B4]/30"
+      hoverPillBorder: "group-hover:border-[#00A4B4]/25"
     };
   }
 
@@ -587,137 +614,199 @@ function getCertTheme(examCode: string, level: string) {
   // Specialty (e.g. Advanced Networking, Security)
   return {
     accent: "from-[#5A30A6] to-[#8C60D6]", // AWS Specialty Purple
-    progress: "bg-[#5A30A6]",
+    progress: "bg-[#5A30A6]/75",
     pillBg: "bg-[#F8F5FF] text-[#5A30A6] border-[#8C60D6]/15",
     badgeClass: "bg-[#F8F5FF] text-[#5A30A6] border-[#8C60D6]/25",
-    hoverBorder: "hover:border-[#5A30A6]/30",
+    hoverBorder: "hover:border-[#5A30A6]/35",
+    cardBorder: "border-2 border-[#5A30A6]/15",
+    cardHoverBg: "group-hover:border-[#6A3CBD]/60",
+    hoverGradient: "bg-[linear-gradient(180deg,#6A3CBD_0%,#5A30A6_25%,#4B258D_60%,#3B1C72_100%)]",
+    hoverShadow: "hover:shadow-[0_12px_28px_-4px_rgba(59,28,114,0.35),0_4px_10px_-2px_rgba(90,48,166,0.20)]",
     iconColor: "text-[#5A30A6]",
     hoverText: "group-hover:text-[#5A30A6]",
     hoverBg: "group-hover:bg-[#F8F5FF]",
-    hoverPillBorder: "group-hover:border-[#5A30A6]/30"
+    hoverPillBorder: "group-hover:border-[#5A30A6]/25"
   };
+}
+
+function getSecondaryBadge(title: string, examCode: string, levelName: string): string {
+  const code = (examCode || "").toUpperCase();
+  const t = (title || "").toLowerCase();
+  if (code.startsWith("CLF") || t.includes("cloud practitioner")) return "PRACTITIONER";
+  if (code.startsWith("AIF") || code.startsWith("AIP") || t.includes("ai")) return "AI";
+  if (code.startsWith("MLA") || t.includes("machine learning") || t.includes("ml")) return "ML";
+  if (t.includes("developer") || t.includes("dev")) return "DEV";
+  if (t.includes("architect")) return "ARCHITECT";
+  if (t.includes("data")) return "DATA";
+  if (t.includes("security")) return "SECURITY";
+  if (t.includes("networking")) return "NETWORKING";
+  if (t.includes("cloudops") || t.includes("sysops") || t.includes("devops")) return "OPS";
+  
+  const lvl = levelName.toUpperCase();
+  return lvl !== "FOUNDATIONAL" ? lvl : "GENERAL";
 }
 
 function CertCard({ cert }: { cert: CertificationListItem }) {
   const level = typeof cert.level === 'string' ? cert.level : cert.level?.name || '';
   const theme = getCertTheme(cert.examCode, level);
   const targetRoles = getTargetRoles(cert.slug);
+  const secondaryBadge = getSecondaryBadge(cert.title, cert.examCode, level);
   const domains = (cert.domains || []).slice(0, 2);
 
   return (
-    <Link href={`/certifications/${cert.slug}`} className="group block">
-      <div className={`relative flex flex-col rounded-2xl border border-slate-200 bg-white p-5 pt-7 shadow-sm transition-all duration-300 ease-out hover:shadow-md hover:translate-y-[-3px] ${theme.hoverBorder} overflow-hidden h-full will-change-transform`}>
-        <div className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${theme.accent} rounded-t-2xl`} />
-
-        <div className="flex items-center">
-          <span
-            className={`rounded-[6px] px-2.5 py-0.5 text-[9px] font-black tracking-wider border uppercase ${theme.badgeClass}`}
-          >
-            {level}
-          </span>
-        </div>
-
-        <h3 className={cn("mt-3 text-lg font-bold text-slate-800 tracking-tight leading-tight transition-colors duration-300", theme.hoverText)}>
-          {cert.title}
-        </h3>
-
-        <div className="mt-1.5 flex items-start gap-1.5 text-[11px] text-slate-505 font-medium">
-          <User className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
-          <span className="line-clamp-2 leading-relaxed">{targetRoles}</span>
-        </div>
-
-        {/* Attributes: 3 columns for short values, full width row below for Mode to prevent truncation */}
-        <div className="mt-4 space-y-2">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50/50 border border-slate-100/80 p-2 min-w-0">
-              <Clock className={cn("h-4 w-4 shrink-0", theme.iconColor)} />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1">DURATION</span>
-                <span className="text-xs font-bold text-slate-700 whitespace-nowrap leading-none">
-                  {formatDuration(cert.examDuration)}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50/50 border border-slate-100/80 p-2 min-w-0">
-              <FileText className={cn("h-4 w-4 shrink-0", theme.iconColor)} />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1">QUESTIONS</span>
-                <span className="text-xs font-bold text-slate-700 leading-none">
-                  {cert.totalQuestions ?? 65}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50/50 border border-slate-100/80 p-2 min-w-0">
-              <DollarSign className={cn("h-4 w-4 shrink-0", theme.iconColor)} />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1">COST</span>
-                <span className="text-xs font-bold text-slate-700 leading-none">
-                  ${cert.examCost ?? 100}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl bg-slate-50/50 border border-slate-100/80 p-2 px-3 min-w-0">
-            <Monitor className={cn("h-4 w-4 shrink-0", theme.iconColor)} />
-            <div className="flex items-center justify-between w-full min-w-0">
-              <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none">EXAM MODE</span>
-              <span className="text-xs font-bold text-slate-700 leading-none truncate pl-2" title={formatMode(cert.examMode)}>
-                {formatMode(cert.examMode)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {domains.length > 0 && (
-          <div className="mt-5 border-t border-slate-100 pt-4 flex-1 flex flex-col justify-between">
-            <div>
-              <div className="text-[9px] font-black text-slate-400 tracking-widest uppercase mb-3">
-                EXAM DOMAINS
-              </div>
-
-              <div className="space-y-4">
-                {domains.map((dom) => (
-                  <div key={dom.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
-                      <span className="truncate pr-2">{dom.name}</span>
-                      <span className={cn("rounded-[4px] px-1.5 py-0.5 text-[9px] font-black leading-none border", theme.pillBg)}>
-                        {dom.weightage}%
-                      </span>
-                    </div>
-
-                    <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full ${theme.progress} rounded-full transition-all duration-500`}
-                        style={{ width: `${dom.weightage}%` }}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap gap-1 mt-1.5">
-                      {dom.topics.map((topic) => (
-                        <span
-                          key={topic.id}
-                          className="rounded-[6px] bg-slate-50 border border-slate-100 px-2 py-0.5 text-[9px] text-slate-500 font-semibold whitespace-nowrap"
-                        >
-                          {topic.name}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-4 flex justify-end">
-              <div className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition-colors duration-300">
-                <span className={cn("text-slate-500 transition-colors duration-300", theme.hoverText)}>View Details</span>
-                <ArrowRight className={cn("h-3 w-3 text-slate-400 transition-all duration-300 group-hover:translate-x-0.5", theme.hoverText)} />
-              </div>
-            </div>
-          </div>
+    <Link href={`/certifications/${cert.slug}`} className="group block h-full">
+      <div
+        className={cn(
+          "relative flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-2xs transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out hover:-translate-y-1 overflow-hidden h-full transform-gpu",
+          theme.cardBorder,
+          theme.cardHoverBg,
+          theme.hoverShadow
         )}
+      >
+        {/* Subtle decorative gradient overlay on hover */}
+        <div
+          className={cn(
+            "absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none rounded-2xl",
+            theme.hoverGradient
+          )}
+        />
+
+        {/* Content container elevated on z-10 */}
+        <div className="relative z-10 flex flex-col justify-between h-full">
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "rounded-[5px] px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider border uppercase shadow-2xs transition-colors duration-200",
+                  theme.badgeClass,
+                  "group-hover:bg-white/20 group-hover:text-white group-hover:border-white/35 group-hover:shadow-none"
+                )}
+              >
+                {level}
+              </span>
+              {secondaryBadge !== level.toUpperCase() && (
+                <span className="rounded-[5px] px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider border bg-slate-50 text-slate-600 border-slate-200/80 uppercase shadow-2xs transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-hover:border-white/35 group-hover:shadow-none">
+                  {secondaryBadge}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 min-h-[50px] flex items-start">
+              <h3 className="text-lg font-bold text-slate-900 tracking-tight leading-snug line-clamp-2 transition-colors duration-200 group-hover:text-white group-hover:drop-shadow-xs">
+                {cert.title}
+              </h3>
+            </div>
+
+            <div className="mt-1 flex items-start gap-1.5 text-[11.5px] text-slate-500 font-medium min-h-[36px] transition-colors duration-200 group-hover:text-white/90">
+              <User className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5 transition-colors duration-200 group-hover:text-white/80" />
+              <span className="line-clamp-2 leading-relaxed">{targetRoles}</span>
+            </div>
+
+            {/* Attributes */}
+            <div className="mt-4 space-y-2">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200/70 p-2 min-w-0 transition-colors duration-200 group-hover:bg-white/15 group-hover:border-white/25">
+                  <Clock className={cn("h-4 w-4 shrink-0 transition-colors duration-200", theme.iconColor, "group-hover:text-white")} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1 transition-colors duration-200 group-hover:text-white/75">
+                      DURATION
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 whitespace-nowrap leading-none transition-colors duration-200 group-hover:text-white">
+                      {formatDuration(cert.examDuration)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200/70 p-2 min-w-0 transition-colors duration-200 group-hover:bg-white/15 group-hover:border-white/25">
+                  <FileText className={cn("h-4 w-4 shrink-0 transition-colors duration-200", theme.iconColor, "group-hover:text-white")} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1 transition-colors duration-200 group-hover:text-white/75">
+                      QUESTIONS
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 leading-none transition-colors duration-200 group-hover:text-white">
+                      {cert.totalQuestions ?? 65}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200/70 p-2 min-w-0 transition-colors duration-200 group-hover:bg-white/15 group-hover:border-white/25">
+                  <DollarSign className={cn("h-4 w-4 shrink-0 transition-colors duration-200", theme.iconColor, "group-hover:text-white")} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none mb-1 transition-colors duration-200 group-hover:text-white/75">
+                      COST
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 leading-none transition-colors duration-200 group-hover:text-white">
+                      ${cert.examCost ?? 100}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200/70 p-2.5 px-3 min-w-0 transition-colors duration-200 group-hover:bg-white/15 group-hover:border-white/25">
+                <Monitor className={cn("h-4 w-4 shrink-0 transition-colors duration-200", theme.iconColor, "group-hover:text-white")} />
+                <div className="flex items-center justify-between w-full min-w-0">
+                  <span className="text-[8px] font-black text-slate-400 tracking-wider uppercase leading-none transition-colors duration-200 group-hover:text-white/75">
+                    EXAM MODE
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 leading-none truncate pl-2 transition-colors duration-200 group-hover:text-white" title={formatMode(cert.examMode)}>
+                    {formatMode(cert.examMode)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Domains & Bottom Link */}
+          <div className="mt-5 border-t border-slate-100 pt-4 flex-1 flex flex-col justify-between transition-colors duration-200 group-hover:border-white/20">
+            <div>
+              {domains.length > 0 && (
+                <>
+                  <div className="text-[9px] font-extrabold text-slate-400 tracking-normal uppercase mb-3 transition-colors duration-200 group-hover:text-white/80">
+                    EXAM DOMAINS
+                  </div>
+
+                  <div className="space-y-4">
+                    {domains.map((dom) => (
+                      <div key={dom.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-800 transition-colors duration-200 group-hover:text-white">
+                          <span className="truncate pr-2">{dom.name}</span>
+                          <span className={cn("rounded-[4px] px-1.5 py-0.5 text-[9px] font-extrabold leading-none border shadow-2xs transition-colors duration-200", theme.pillBg, "group-hover:bg-white/25 group-hover:text-white group-hover:border-white/40 group-hover:shadow-none")}>
+                            {dom.weightage}%
+                          </span>
+                        </div>
+
+                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden transition-colors duration-200 group-hover:bg-black/30">
+                          <div
+                            className={cn("h-full rounded-full transition-all duration-300", theme.progress, "group-hover:bg-white group-hover:shadow-[0_0_8px_rgba(255,255,255,0.7)]")}
+                            style={{ width: `${dom.weightage}%` }}
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {dom.topics.map((topic) => (
+                            <span
+                              key={topic.id}
+                              className="rounded-[6px] bg-slate-100/70 border border-slate-200/70 px-2 py-0.5 text-[9.5px] text-slate-600 font-medium whitespace-nowrap transition-colors duration-200 group-hover:bg-white/18 group-hover:border-white/25 group-hover:text-white"
+                            >
+                              {topic.name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end pt-2">
+              <div className={cn("inline-flex items-center gap-1.5 text-xs font-bold transition-colors duration-200", theme.iconColor, "group-hover:text-white")}>
+                <span>View Details</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1.5" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </Link>
   );
@@ -734,8 +823,16 @@ function CertificationsPageContent() {
     queryFn: careerPathwaysService.list,
   });
 
+  const router = useRouter();
   const searchParams = useSearchParams();
   const levelParam = searchParams.get("level");
+  const tabParam = searchParams.get("tab");
+
+  useEffect(() => {
+    if (tabParam === "pathways") {
+      router.replace("/career-pathways");
+    }
+  }, [tabParam, router]);
 
   const [selectedLevel, setSelectedLevel] = useState("All");
 
@@ -747,7 +844,9 @@ function CertificationsPageContent() {
       }
     }
   }, [levelParam]);
+
   const [activeTab, setActiveTab] = useState<"certifications" | "pathways">("certifications");
+  const [flippedPathwayId, setFlippedPathwayId] = useState<string | null>(null);
 
   const levelCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -760,8 +859,11 @@ function CertificationsPageContent() {
     if (certifications) {
       for (const cert of certifications) {
         const lvl = typeof cert.level === 'string' ? cert.level : cert.level?.name;
-        if (lvl && lvl in counts) {
-          counts[lvl]++;
+        if (lvl) {
+          const matched = Object.keys(counts).find(k => k.toLowerCase() === lvl.toLowerCase());
+          if (matched) {
+            counts[matched]++;
+          }
         }
       }
     }
@@ -777,14 +879,16 @@ function CertificationsPageContent() {
 
   const sortedCertifications = certifications
     ? [...certifications].sort((a, b) => {
-        const levelA = typeof a.level === 'string' ? a.level : a.level?.name || '';
-        const levelB = typeof b.level === 'string' ? b.level : b.level?.name || '';
+        const rawLevelA = typeof a.level === 'string' ? a.level : a.level?.name || '';
+        const rawLevelB = typeof b.level === 'string' ? b.level : b.level?.name || '';
+        const levelA = rawLevelA ? rawLevelA.charAt(0).toUpperCase() + rawLevelA.slice(1).toLowerCase() : '';
+        const levelB = rawLevelB ? rawLevelB.charAt(0).toUpperCase() + rawLevelB.slice(1).toLowerCase() : '';
         const orderA = levelOrder[levelA] ?? 99;
         const orderB = levelOrder[levelB] ?? 99;
         if (orderA !== orderB) {
           return orderA - orderB;
         }
-        return a.displayOrder - b.displayOrder;
+        return (a.displayOrder || 0) - (b.displayOrder || 0);
       })
     : [];
 
@@ -819,80 +923,59 @@ function CertificationsPageContent() {
   }, [dbPathways]);
 
   return (
-    <div className="bg-slate-50/30 min-h-screen pb-20">
-      <div className="mx-auto max-w-[1440px] px-4 pt-12 sm:px-6 lg:px-8 flex flex-col gap-6">
-        {/* Header Banner */}
-        <section
-          style={{
-            background: 'radial-gradient(ellipse at 95% 5%, rgba(255,153,0,0.18) 0%, rgba(255,153,0,0.08) 35%, rgba(255,255,255,0) 65%)',
-            borderRadius: '24px',
-            padding: '24px'
-          }}
-        >
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="max-w-3xl">
-              {/* Pill label */}
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,rgba(255,153,0,0.07),rgba(35,47,62,0.04))', border: '1px solid rgba(255,153,0,0.25)', borderRadius: '100px', padding: '6px 14px 6px 10px', marginBottom: 12, boxShadow: '0 2px 12px rgba(255,153,0,0.08)' }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'linear-gradient(135deg,#FF9900,#F7BA45)', boxShadow: '0 0 6px rgba(255,153,0,0.5)', display: 'inline-block' }} />
-                <span style={{ fontSize: '10px', fontWeight: 700, color: '#232F3E', textTransform: 'uppercase', letterSpacing: '0.08em' }}>AWS SBG REC · Certifications Directory</span>
-              </div>
-              <h1 style={{ fontSize: 'clamp(1.8rem, 3vw, 2.4rem)', fontWeight: 600, color: '#232F3E', letterSpacing: '-0.03em', lineHeight: 1.1, margin: 0 }}>
-                {activeTab === "certifications" ? "All AWS Certifications" : "AWS Career Pathways"}
-              </h1>
-              <p style={{ fontSize: '14px', color: '#475569', marginTop: 8, margin: '8px 0 0 0' }}>
-                {activeTab === "certifications"
-                  ? "Select a difficulty level tab to browse AWS certifications. Each card shows detailed syllabus, duration, and exam weightages."
-                  : "See how AWS certifications stack up to guide your path to high-demand cloud roles."}
-              </p>
+    <div 
+      className="min-h-screen pb-20 antialiased"
+      style={{
+        backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '450px auto',
+      }}
+    >
+      <style>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
+      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:pt-12 sm:px-6 lg:px-8 flex flex-col gap-6">
+        {/* Header (Standard Core Breadcrumb Layout with Divider Line) */}
+        <header className="pb-5 border-b border-slate-200/80 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="max-w-4xl">
+            {/* Breadcrumb Path */}
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 mb-2">
+              <span className="hover:text-[#FF9900] transition-colors font-semibold">AWS SBG REC</span>
+              <span className="text-slate-300">/</span>
+              <span className="text-[#FF9900] font-semibold">Certifications Directory</span>
             </div>
+            
+            <p className="font-display text-2xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-3xl">
+              All AWS Certifications
+            </p>
+            
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              Explore every AWS Certification with complete exam details, syllabus details, domain breakdowns, duration, pricing and many more.
+            </p>
+          </div>
 
-            {/* Custom Tab Switcher inside the Header Banner */}
-            <div className="shrink-0 self-start lg:self-center mt-2 lg:mt-0">
-              <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 shadow-sm">
-                <button
-                  onClick={() => setActiveTab("certifications")}
-                  className={cn(
-                    "relative flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-all cursor-pointer select-none tracking-tight",
-                    activeTab === "certifications"
-                      ? "text-slate-950"
-                      : "text-slate-550 hover:text-slate-800"
-                  )}
-                >
-                  {activeTab === "certifications" && (
-                    <motion.div
-                      layoutId="activeTabIndicator"
-                      className="absolute inset-0 bg-white rounded-lg shadow-sm border border-slate-200/40 z-0"
-                      transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                    />
-                  )}
-                  <GraduationCap className={cn("h-4 w-4 shrink-0 relative z-10 transition-colors", activeTab === "certifications" ? "text-[#ff9900]" : "text-slate-500")} />
-                  <span className="relative z-10">AWS Certifications</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab("pathways")}
-                  className={cn(
-                    "relative flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-all cursor-pointer select-none tracking-tight",
-                    activeTab === "pathways"
-                      ? "text-slate-950"
-                      : "text-slate-550 hover:text-slate-800"
-                  )}
-                >
-                  {activeTab === "pathways" && (
-                    <motion.div
-                      layoutId="activeTabIndicator"
-                      className="absolute inset-0 bg-white rounded-lg shadow-sm border border-slate-200/40 z-0"
-                      transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                    />
-                  )}
-                  <BriefcaseBusiness className={cn("h-4 w-4 shrink-0 relative z-10 transition-colors", activeTab === "pathways" ? "text-[#ff9900]" : "text-slate-500")} />
-                  <span className="relative z-10">Career Pathways</span>
-                </button>
-              </div>
+          {/* Dedicated Tab Switcher */}
+          <div className="shrink-0">
+            <div className="inline-flex items-center gap-1 bg-slate-100/80 p-1 rounded-[6px] border border-slate-200">
+              <button
+                type="button"
+                className="flex items-center gap-2 rounded-[4px] px-3.5 py-1.5 text-xs transition-all select-none bg-white text-slate-900 shadow-xs font-bold border border-slate-200/80 cursor-default"
+              >
+                <GraduationCap className="h-4 w-4 text-[#FF9900]" />
+                <span>AWS Certifications</span>
+              </button>
+              
+              <Link
+                href="/career-pathways"
+                className="flex items-center gap-2 rounded-[4px] px-3.5 py-1.5 text-xs transition-all cursor-pointer select-none text-slate-500 hover:text-slate-800 font-medium"
+              >
+                <BriefcaseBusiness className="h-4 w-4 text-slate-400" />
+                <span>Career Pathways</span>
+              </Link>
             </div>
           </div>
-          {/* Orange divider */}
-          <div style={{ height: 2, background: 'linear-gradient(90deg, transparent, #FF9900 40%, #F7BA45 60%, transparent)', marginTop: 20, borderRadius: 2 }} />
-        </section>
+        </header>
 
         <AnimatePresence mode="wait">
           {activeTab === "certifications" ? (
@@ -905,64 +988,58 @@ function CertificationsPageContent() {
               className="flex flex-col gap-6"
             >
               {/* Tabs Row */}
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-nowrap overflow-x-auto gap-3 pb-2.5 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible sm:pb-0 scroll-smooth shrink-0 select-none">
                 {LEVELS.map((level) => {
                   const count = levelCounts[level] ?? 0;
                   const isActive = selectedLevel.toLowerCase() === level.toLowerCase();
                   
                   const LEVEL_THEMES: Record<string, {
+                    activeBg: string;
                     activeBorder: string;
-                    activeRing: string;
                     activeText: string;
-                    badgeActiveBg: string;
-                    badgeActiveBorder: string;
-                    badgeActiveText: string;
-                    hoverClass: string;
+                    badgeBg: string;
+                    badgeText: string;
+                    badgeBorder: string;
                   }> = {
                     all: {
-                      activeBorder: "border-[#FF9900]",
-                      activeRing: "ring-[#FF9900]/20",
-                      activeText: "text-slate-800",
-                      badgeActiveBg: "bg-[#FFF8F2]",
-                      badgeActiveBorder: "border-[#FF9900]/20",
-                      badgeActiveText: "text-[#FF9900]",
-                      hoverClass: "hover:text-[#FF9900] hover:border-[#FF9900]/30 hover:bg-[#FFF8F2]/30",
+                      activeBg: "bg-orange-50/80",
+                      activeBorder: "border-orange-200",
+                      activeText: "text-[#FF9900]",
+                      badgeBg: "bg-orange-100/50",
+                      badgeText: "text-[#FF9900]",
+                      badgeBorder: "border-orange-200/40",
                     },
                     foundational: {
-                      activeBorder: "border-[#5A6572]",
-                      activeRing: "ring-[#5A6572]/20",
-                      activeText: "text-[#5A6572]",
-                      badgeActiveBg: "bg-[#F1F5F9]",
-                      badgeActiveBorder: "border-[#5A6572]/20",
-                      badgeActiveText: "text-[#5A6572]",
-                      hoverClass: "hover:text-[#5A6572] hover:border-[#5A6572]/30 hover:bg-[#F1F5F9]/30",
+                      activeBg: "bg-slate-100/80",
+                      activeBorder: "border-slate-300",
+                      activeText: "text-slate-700",
+                      badgeBg: "bg-slate-200/50",
+                      badgeText: "text-slate-700",
+                      badgeBorder: "border-slate-300/40",
                     },
                     associate: {
-                      activeBorder: "border-[#0972D3]",
-                      activeRing: "ring-[#0972D3]/20",
-                      activeText: "text-[#0972D3]",
-                      badgeActiveBg: "bg-[#F0F7FF]",
-                      badgeActiveBorder: "border-[#2E90FF]/20",
-                      badgeActiveText: "text-[#0972D3]",
-                      hoverClass: "hover:text-[#0972D3] hover:border-[#0972D3]/30 hover:bg-[#F0F7FF]/30",
+                      activeBg: "bg-blue-50/80",
+                      activeBorder: "border-blue-200",
+                      activeText: "text-blue-600",
+                      badgeBg: "bg-blue-100/50",
+                      badgeText: "text-blue-600",
+                      badgeBorder: "border-blue-200/40",
                     },
                     professional: {
-                      activeBorder: "border-[#00A4B4]",
-                      activeRing: "ring-[#00A4B4]/20",
-                      activeText: "text-[#00627A]",
-                      badgeActiveBg: "bg-[#E6F8FA]",
-                      badgeActiveBorder: "border-[#00A4B4]/20",
-                      badgeActiveText: "text-[#00627A]",
-                      hoverClass: "hover:text-[#00627A] hover:border-[#00A4B4]/30 hover:bg-[#E6F8FA]/30",
+                      activeBg: "bg-teal-50/80",
+                      activeBorder: "border-teal-200",
+                      activeText: "text-teal-700",
+                      badgeBg: "bg-teal-100/50",
+                      badgeText: "text-teal-700",
+                      badgeBorder: "border-teal-200/40",
                     },
                     specialty: {
-                      activeBorder: "border-[#5A30A6]",
-                      activeRing: "ring-[#5A30A6]/20",
-                      activeText: "text-[#5A30A6]",
-                      badgeActiveBg: "bg-[#F8F5FF]",
-                      badgeActiveBorder: "border-[#8C60D6]/20",
-                      badgeActiveText: "text-[#5A30A6]",
-                      hoverClass: "hover:text-[#5A30A6] hover:border-[#5A30A6]/30 hover:bg-[#F8F5FF]/30",
+                      activeBg: "bg-purple-50/80",
+                      activeBorder: "border-purple-200",
+                      activeText: "text-purple-600",
+                      badgeBg: "bg-purple-100/50",
+                      badgeText: "text-purple-600",
+                      badgeBorder: "border-purple-200/40",
                     },
                   };
 
@@ -973,19 +1050,19 @@ function CertificationsPageContent() {
                       key={level}
                       onClick={() => setSelectedLevel(level)}
                       className={cn(
-                        "flex items-center gap-2 rounded-[8px] px-4 py-2 text-xs font-bold border transition-all cursor-pointer",
+                        "flex items-center gap-2 rounded-[8px] px-3.5 py-1.5 text-xs font-medium border transition-all cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 focus-visible:outline-none",
                         isActive
-                          ? `${theme.activeBorder} ${theme.activeText} bg-white ring-1 ${theme.activeRing}`
-                          : `border-slate-200 text-slate-500 bg-white hover:bg-slate-50 ${theme.hoverClass}`
+                          ? `${theme.activeBg} ${theme.activeBorder} ${theme.activeText} font-semibold shadow-xs`
+                          : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 hover:border-slate-300"
                       )}
                     >
                       <span>{level}</span>
                       <span
                         className={cn(
-                          "inline-flex items-center justify-center rounded-[6px] h-5 min-w-[20px] px-1.5 text-[10px] font-bold leading-none border",
+                          "inline-flex items-center justify-center rounded-[6px] h-4.5 min-w-[18px] px-1 text-[9.5px] font-semibold leading-none border",
                           isActive
-                            ? `${theme.badgeActiveBg} ${theme.badgeActiveBorder} ${theme.badgeActiveText}`
-                            : "bg-slate-50 border-slate-200 text-slate-400"
+                            ? `${theme.badgeBg} ${theme.badgeBorder} ${theme.badgeText}`
+                            : "bg-slate-100/60 border-slate-200 text-slate-400"
                         )}
                       >
                         {count}
@@ -1044,6 +1121,7 @@ function CertificationsPageContent() {
                     {filteredCertifications.map((cert) => (
                       <motion.div
                         key={cert.id}
+                        className="h-full"
                         variants={{
                           hidden: { opacity: 0, y: -24 },
                           visible: { 
@@ -1057,7 +1135,6 @@ function CertificationsPageContent() {
                             }
                           },
                         }}
-                        className="h-full"
                       >
                         <CertCard cert={cert} />
                       </motion.div>
@@ -1087,9 +1164,15 @@ function CertificationsPageContent() {
                     No pathways available yet.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start w-full">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch w-full">
                     {sortedPaths.map((path) => (
-                      <RoleSection key={path.id} path={path} dbBadgeMap={dbBadgeMap} />
+                      <RoleSection 
+                        key={path.id} 
+                        path={path} 
+                        dbBadgeMap={dbBadgeMap} 
+                        isFlipped={flippedPathwayId === path.id}
+                        onToggleFlip={() => setFlippedPathwayId((prev) => (prev === path.id ? null : path.id))}
+                      />
                     ))}
                   </div>
                 )}

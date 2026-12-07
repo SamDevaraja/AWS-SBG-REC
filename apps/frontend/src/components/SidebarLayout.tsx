@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
-import Sidebar, { type NavItem, type SidebarUser } from "./Sidebar";
+import { ChevronLeft, Menu } from "lucide-react";
+import { cn } from "@/lib/utils";
+import Sidebar, { type NavItem, type SidebarUser, SIDEBAR_OPEN_W, SIDEBAR_COLLAPSED_W } from "./Sidebar";
 import { clearSessionCache } from "./AuthWrapper";
 
-const SIDEBAR_OPEN_W = 240;
-const SIDEBAR_COLLAPSED_W = 72;
 const MOBILE_BREAKPOINT = 768;
+const SIDEBAR_STORAGE_KEY = 'aws_sbg_sidebar_open';
 
 interface SidebarLayoutProps {
   children: React.ReactNode;
@@ -39,6 +39,35 @@ export default function SidebarLayout({
   const pathname = usePathname();
   const router = useRouter();
 
+  // Load persisted minimized/expanded preference on mount
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (stored !== null) {
+        setIsOpen(stored === 'true');
+      }
+    } catch {}
+  }, []);
+
+  // Listen for storage / custom event changes across layouts or tabs
+  useEffect(() => {
+    const handleSync = () => {
+      try {
+        const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+        if (stored !== null) {
+          setIsOpen(stored === 'true');
+        }
+      } catch {}
+    };
+
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('aws_sbg_sidebar_toggle', handleSync);
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('aws_sbg_sidebar_toggle', handleSync);
+    };
+  }, []);
+
   // Single resize listener — shared between sidebar state concerns
   useEffect(() => {
     const onResize = () => {
@@ -51,14 +80,35 @@ export default function SidebarLayout({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Automatically collapse sidebar when navigating to the OD Generator page
+  // Automatically collapse sidebar on OD Generator, or restore user preference on route changes
   useEffect(() => {
     if (pathname && pathname.includes('/core/attendance/od-generator')) {
       setIsOpen(false);
+    } else {
+      try {
+        const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+        if (stored !== null) {
+          setIsOpen(stored === 'true');
+        }
+      } catch {}
     }
+    // Always ensure mobile sidebar closes whenever the route/pathname changes
+    setIsMobileOpen(false);
   }, [pathname]);
 
+  const handleToggle = useCallback(() => {
+    setIsOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+        window.dispatchEvent(new Event('aws_sbg_sidebar_toggle'));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const handleSignOut = useCallback(() => {
+    setIsMobileOpen(false);
     if (typeof window !== 'undefined') {
       const confirmLogout = window.confirm("Are you sure you want to sign out?");
       if (!confirmLogout) return;
@@ -71,6 +121,7 @@ export default function SidebarLayout({
   }, [onSignOut, router]);
 
   const handleNavigate = useCallback((href: string) => {
+    setIsMobileOpen(false);
     router.push(href);
   }, [router]);
 
@@ -160,18 +211,30 @@ export default function SidebarLayout({
   const mainMargin = isRoadmapPage ? 0 : (isMobile ? 0 : isOpen ? SIDEBAR_OPEN_W : SIDEBAR_COLLAPSED_W);
 
   return (
-    <div className="h-screen w-full bg-[#F9FAFB] overflow-hidden flex">
-      {/* Mobile hamburger — outside sidebar so it shows even when drawer is closed */}
-      {isMobile && !isMobileOpen && !isRoadmapPage && (
-        <button
-          onClick={() => setIsMobileOpen(true)}
-          className="fixed top-4 left-4 z-50 flex items-center justify-center w-9 h-9 rounded-xl bg-white border border-slate-200 shadow-md"
-          aria-label="Open menu"
+    <div className="h-screen w-full bg-white overflow-hidden flex">
+      {/* Premium Light Mobile Header Navbar */}
+      {isMobile && !isRoadmapPage && (
+        <header
+          className="fixed top-0 left-0 right-0 h-14 flex items-center justify-between px-5 border-b border-slate-200/40 backdrop-blur-md bg-white/95"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 1000 }}
         >
-          <svg className="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+          {/* Left: Menu Trigger */}
+          <button
+            onClick={() => setIsMobileOpen(true)}
+            className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-slate-100/80 text-slate-700 transition-all cursor-pointer active:scale-95 select-none"
+            aria-label="Open menu"
+          >
+            <Menu size={20} strokeWidth={2.2} className="shrink-0" />
+          </button>
+
+          {/* Right: Brand Identity */}
+          <span 
+            className="text-[14.5px] font-black text-slate-800 tracking-wider font-display uppercase mr-1"
+            style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}
+          >
+            AWS <span className="text-[#FF9900]">SBG</span> REC
+          </span>
+        </header>
       )}
 
       {!isRoadmapPage && (
@@ -179,7 +242,7 @@ export default function SidebarLayout({
           isOpen={isOpen}
           isMobile={isMobile}
           isMobileOpen={isMobileOpen}
-          onToggle={() => setIsOpen((v) => !v)}
+          onToggle={handleToggle}
           onMobileClose={() => setIsMobileOpen(false)}
           currentPath={pathname}
           onNavigate={handleNavigate}
@@ -195,7 +258,10 @@ export default function SidebarLayout({
       )}
 
       <main
-        className="h-screen overflow-hidden flex flex-col bg-white relative"
+        className={cn(
+          "h-screen flex flex-col bg-white relative box-border overflow-hidden",
+          isMobile && !isRoadmapPage ? "pt-14" : ""
+        )}
         style={{
           marginLeft: mainMargin,
           width: `calc(100% - ${mainMargin}px)`,
@@ -205,7 +271,7 @@ export default function SidebarLayout({
         }}
       >
         {shouldShowBack() && (
-          <div className="absolute top-6 left-6 lg:left-8 z-30">
+          <div className="absolute top-18 md:top-6 left-6 lg:left-8 z-30">
             <button
               onClick={handleBack}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#FF9900] transition-colors cursor-pointer group"
@@ -215,14 +281,13 @@ export default function SidebarLayout({
             </button>
           </div>
         )}
-        <div className={
-          pathname && pathname.includes('/chat')
-            ? (shouldShowBack() ? "h-full pt-12 overflow-hidden" : "h-full overflow-hidden")
-            : (shouldShowBack() ? "h-full pt-12 overflow-y-auto overflow-x-hidden" : "h-full overflow-y-auto overflow-x-hidden")
-        }>
+        <div className={cn(
+          "h-full w-full flex-1 flex flex-col min-h-0 box-border custom-scrollbar",
+          shouldShowBack() ? "pt-12" : "",
+          pathname && pathname.includes('/chat') ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden"
+        )}>
           {children}
         </div>
-
       </main>
     </div>
   );

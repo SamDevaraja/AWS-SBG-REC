@@ -158,7 +158,7 @@ function StatsModal({ onClose, stats, eventTitle }: StatsModalProps) {
 
           {/* Center Info Overlay */}
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-[9px] text-slate-400 font-bold tracking-widest uppercase mb-0.5">Total Passes</span>
+            <span className="text-[9px] text-slate-400 font-bold tracking-normal uppercase mb-0.5">Total Passes</span>
             <span className="text-3xl font-bold text-slate-900 tracking-tight tabular-nums">{total}</span>
           </div>
         </div>
@@ -228,7 +228,7 @@ function TicketsPageContent() {
   }
 
   const { data: eventsData } = useEvents({ limit: 200 });
-  const events = eventsData?.data ?? [];
+  const events = Array.isArray(eventsData) ? eventsData : (eventsData?.data ?? []);
 
   const { data, isLoading } = useTickets({
     page,
@@ -262,17 +262,17 @@ function TicketsPageContent() {
     ...(eventFilter && { eventId: eventFilter }),
   });
 
-  const currentEvent = events.find((ev) => ev.id === (eventFilter || initialEventId));
-  const eventTitle = currentEvent?.title || '';
-
-  const tickets = data?.data ?? [];
-  const totalPages = data?.totalPages ?? 1;
-  const totalCount = data?.total ?? 0;
+  const tickets = Array.isArray(data) ? data : (data?.data ?? []);
+  const totalPages = Array.isArray(data) ? 1 : (data?.totalPages ?? 1);
+  const totalCount = Array.isArray(data) ? data.length : (data?.total ?? 0);
 
   const statsTotal = statsTotalData?.total ?? 0;
   const statsActive = statsActiveData?.total ?? 0;
   const statsUsed = statsUsedData?.total ?? 0;
   const statsCancelled = statsCancelledData?.total ?? 0;
+
+  const currentEvent = events.find((e: any) => e.id === eventFilter);
+  const eventTitle = currentEvent?.title || '';
 
   const regenerateMutation = useRegenerateTicket();
   const emailMutation = useEmailTicket();
@@ -525,6 +525,13 @@ function TicketsPageContent() {
                         {/* Actions */}
                         <td className="px-6 py-4.5 whitespace-nowrap">
                           <div className="flex items-center gap-3">
+                            {/* View */}
+                            <button
+                              onClick={() => setSelectedTicket(ticket)}
+                              className="text-[12.5px] font-semibold text-[#FF9900] hover:text-[#e08800] transition-colors cursor-pointer"
+                            >
+                              View
+                            </button>
                             {/* Regenerate */}
                             <button
                               onClick={() => handleRegenerate(ticket.id)}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,9 +28,11 @@ import {
   ClipboardList,
   CheckCircle,
   RotateCcw,
+  CheckCircle2,
 } from 'lucide-react';
 import type { Event, EventStatus, EventMode } from '@/lib/types';
-import { getPosterSrcAndPosition } from '@/lib/utils';
+import { getPosterSrcAndPosition, cn, getEventRegistrationCount, getEventSeatsRemaining, isEventCompleted } from '@/lib/utils';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -269,6 +271,28 @@ export default function EventsPage() {
 
   const queryClient = useQueryClient();
 
+  const { data: allEventsData } = useEvents({ limit: 1000 });
+
+  const dynamicCategories = useMemo(() => {
+    const defaultCategories = ['Technology', 'Workshop', 'Bootcamp', 'DevOps'];
+    const fetchedEvents = Array.isArray(allEventsData) ? allEventsData : (allEventsData?.data ?? []);
+    const uniqueEventCats = Array.from(
+      new Set(
+        fetchedEvents
+          .map(e => e.category)
+          .filter((cat): cat is string => !!cat && cat.trim() !== '')
+      )
+    );
+    const merged = [...defaultCategories];
+    uniqueEventCats.forEach(cat => {
+      const clean = cat.trim();
+      if (!merged.some(m => m.toLowerCase() === clean.toLowerCase())) {
+        merged.push(clean);
+      }
+    });
+    return merged;
+  }, [allEventsData]);
+
   const { data, isLoading } = useEvents({
     page, limit: 12,
     search: search || undefined,
@@ -308,13 +332,20 @@ export default function EventsPage() {
     }
   }, [router, publishMutation, archiveMutation, closeRegistrationMutation, deleteEventMutation, completeMutation, revertMutation]);
 
-  const events = data?.data ?? [];
-  const totalPages = data?.totalPages ?? 1;
+  const events: Event[] = Array.isArray(data) ? data : (data?.data ?? []);
+  const totalPages = Array.isArray(data) ? 1 : (data?.totalPages ?? 1);
 
   const selectCls = "appearance-none pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 focus:border-[#FF9900] focus:bg-white focus:outline-none rounded-[6px] text-[12.5px] text-slate-600 cursor-pointer transition-all";
 
   return (
-    <div className="min-h-screen w-full bg-[#F8F9FA] text-[#1A1C1E] relative py-6 px-4 sm:py-8 sm:px-8 overflow-y-auto premium-scrollbar scroll-smooth">
+    <div 
+      className="min-h-screen w-full text-[#1A1C1E] relative py-6 px-4 sm:py-8 sm:px-8 overflow-y-auto premium-scrollbar scroll-smooth antialiased"
+      style={{
+        backgroundImage: "linear-gradient(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.65)), url('/images/aws_tech_doodle_bg.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '480px auto',
+      }}
+    >
       <div className="max-w-[1600px] w-full mx-auto flex flex-col gap-6 z-10 relative">
 
         {/* Header Section */}
@@ -331,9 +362,6 @@ export default function EventsPage() {
               <h1 className="text-[24px] font-semibold text-slate-900 tracking-tight leading-none m-0">
                 Events
               </h1>
-              <span className="px-2 py-0.5 bg-orange-50 text-[#FF9900] rounded-[4px] text-xs font-semibold">
-                {data?.total ?? 0}
-              </span>
             </div>
             <p className="text-[13px] text-slate-500 font-normal mt-2.5">
               Create, manage, and track all community activities, registrations, and scheduling configurations.
@@ -374,40 +402,49 @@ export default function EventsPage() {
             </div>
 
             {/* Category */}
-            <div className="relative shrink-0">
-              <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className={selectCls}>
-                <option value="">All Categories</option>
-                <option value="Technology">Technology</option>
-                <option value="Workshop">Workshop</option>
-                <option value="Bootcamp">Bootcamp</option>
-                <option value="DevOps">DevOps</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+            <div className="shrink-0 min-w-[140px]">
+              <CustomSelect
+                size="sm"
+                value={category}
+                onChange={(val) => { setCategory(val); setPage(1); }}
+                options={[
+                  { value: '', label: 'All Categories' },
+                  ...dynamicCategories.map(cat => ({ value: cat, label: cat })),
+                ]}
+              />
             </div>
 
             {/* Status */}
-            <div className="relative shrink-0">
-              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={selectCls}>
-                <option value="">All Statuses</option>
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-                <option value="REGISTRATION_OPEN">Registration Open</option>
-                <option value="REGISTRATION_CLOSED">Registration Closed</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="ARCHIVED">Archived</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+            <div className="shrink-0 min-w-[140px]">
+              <CustomSelect
+                size="sm"
+                value={statusFilter}
+                onChange={(val) => { setStatusFilter(val); setPage(1); }}
+                options={[
+                  { value: '', label: 'All Statuses' },
+                  { value: 'DRAFT', label: 'Draft' },
+                  { value: 'PUBLISHED', label: 'Published' },
+                  { value: 'REGISTRATION_OPEN', label: 'Registration Open' },
+                  { value: 'REGISTRATION_CLOSED', label: 'Registration Closed' },
+                  { value: 'COMPLETED', label: 'Completed' },
+                  { value: 'ARCHIVED', label: 'Archived' },
+                ]}
+              />
             </div>
 
             {/* Mode */}
-            <div className="relative shrink-0">
-              <select value={modeFilter} onChange={(e) => { setModeFilter(e.target.value); setPage(1); }} className={selectCls}>
-                <option value="">All Modes</option>
-                <option value="ONLINE">Online</option>
-                <option value="OFFLINE">Offline</option>
-                <option value="HYBRID">Hybrid</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
+            <div className="shrink-0 min-w-[130px]">
+              <CustomSelect
+                size="sm"
+                value={modeFilter}
+                onChange={(val) => { setModeFilter(val); setPage(1); }}
+                options={[
+                  { value: '', label: 'All Modes' },
+                  { value: 'ONLINE', label: 'Online' },
+                  { value: 'OFFLINE', label: 'Offline' },
+                  { value: 'HYBRID', label: 'Hybrid' },
+                ]}
+              />
             </div>
 
             {/* Spacer */}
@@ -445,7 +482,7 @@ export default function EventsPage() {
             {events.map((event) => {
               const sc = statusConfig(event.status);
               const mc = modeConfig(event.mode);
-              const regCount = event.registrations?.length ?? 0;
+              const regCount = getEventRegistrationCount(event);
               const capacity = event.capacity;
               const { src: imgPosterSrc, position: imgPosterPosition } = getPosterSrcAndPosition(event.posterImage);
               return (
@@ -511,9 +548,20 @@ export default function EventsPage() {
 
                   {/* Card Footer Container */}
                   <div className="px-5 py-4 bg-slate-50/60 border-t border-slate-200 flex flex-col gap-3.5 mt-auto">
-                    {/* Remaining Seats */}
-                    {capacity != null && (() => {
-                      const remaining = Math.max(0, capacity - regCount);
+                    {/* Remaining Seats or Event Concluded Status */}
+                    {isEventCompleted(event) ? (
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-slate-400" />
+                          <span>Event Status</span>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] text-[11.5px] font-bold border bg-slate-500/10 text-slate-700 border-slate-500/20">
+                          <span className="h-1.5 w-1.5 rounded-[2px] bg-slate-400" />
+                          Concluded
+                        </span>
+                      </div>
+                    ) : capacity != null && (() => {
+                      const remaining = getEventSeatsRemaining(capacity, regCount);
                       let statusCls = "bg-slate-500/10 text-slate-700 border-slate-500/20";
                       let dotColor = "bg-slate-450";
                       if (remaining === 0) {
@@ -580,7 +628,7 @@ export default function EventsPage() {
                  {/* Rows */}
                  {events.map((event) => {
                    const sc = statusConfig(event.status);
-                   const regCount = event.registrations?.length ?? 0;
+                   const regCount = getEventRegistrationCount(event);
                    const { src: imgPosterSrc, position: imgPosterPosition } = getPosterSrcAndPosition(event.posterImage);
                    return (
                      <div
