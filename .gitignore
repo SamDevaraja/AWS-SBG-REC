@@ -1,5 +1,7 @@
 node_modules/
-uploads/
+/uploads/
+/apps/backend/uploads/
+/apps/frontend/public/uploads/
 *.log
 .env
 .vscode/
